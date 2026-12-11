@@ -1,0 +1,16 @@
+main { width: min(48rem, 91%); margin: auto; padding-bottom: 3rem; }
+header { display: flex; align-items: center; gap: .7rem; border-bottom: 1px solid #395060; padding: 1.4rem 0; font-size: 1.2rem; }
+.mark { color: #0f2531; background: #7be4ce; border-radius: .55rem; padding: 0 .45rem; font-size: 2rem; }
+.phase { margin: clamp(2rem, 8vw, 5rem) 0 .65rem; color: #88dfd2; font-weight: 600; }
+h1 { margin: 0; font-size: clamp(2.2rem, 8vw, 4rem); letter-spacing: -.045em; line-height: 1.05; }
+.subtitle, footer { color: #bbcad6; }
+section { margin-top: 2.2rem; background: #182a3b; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #395060; border-radius: 1rem; }
+h2 { font-size: 1.25rem; margin: 0; }
+dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding: 1rem 0; border-top: 1px solid #395060; }
+dd { margin: 0; font-weight: 600; color: #c3cfd7; }
+dd:is([data-state="Running"], [data-state="Connected"], [data-state="Verified"]) { color: #87e4ca; }
+dd[data-state="Unavailable"] { color: #ffb39d; }
+button { background: #93ead8; border: 0; border-radius: .45rem; color: #102c31; font-weight: 650; padding: .7rem 1rem; cursor: pointer; }
+button:disabled { opacity: .7; cursor: wait; }
+footer { padding-top: 1.4rem; line-height: 1.7; }
+footer span { margin: 0 .3rem; }
