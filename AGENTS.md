@@ -10,3 +10,6 @@ Build VeonIT Pulse incrementally against PRD v3.0 and the approved Express revis
 - Future identity uses Access OTP and signed JWT verification with jose. Enforce active internal identity and role, record and field permissions server-side. Use versioned SQL migrations with D1/Drizzle and private R2 storage. Use synthetic data during development.
 - Run type generation, strict type checks, configured lint, applicable tests, audit and build. Smoke-test the frontend and API in both dev and built preview, including errors and deep links. Record results and limitations in docs/DEVELOPMENT_PROGRESS.md.
 - Never commit credentials or sensitive data. Obtain explicit authorization for commits, pushes, infrastructure provisioning and production deployment.
+
+## Frontend foundation
+Use the existing Tailwind v4 Vite plugin, CSS-first tokens, shadcn Radix Nova components, Lucide icons and React Router SPA. Keep workspace routes and navigation metadata aligned. Use synthetic scenarios only. Store the theme preference alone. Verify the local development and built preview with the Edge smoke suite, both themes, keyboard navigation and mobile layouts. See docs/DESIGN_SYSTEM.md and docs/FRONTEND_ARCHITECTURE.md before changing the shell.
