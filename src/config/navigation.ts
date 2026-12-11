@@ -12,9 +12,9 @@ export const navigation: Record<Workspace, Item[]> = {
     item('projects','Projects',FolderKanban,'Operations'),item('allocations','Allocations',Layers,'Operations'),
     item('leaves','Leave requests',Palmtree,'Operations'),item('timesheets','Timesheets',Clock,'Operations'),
     item('holidays','Holidays',CalendarDays,'Company'),item('announcements','Announcements',Megaphone,'Company'),
-    {...item('reports','Reports',ChartColumn,'Company'),permission:'reports.read'},settings],
+    {...item('reports','Reports',ChartColumn,'Company'),permission:'reports.read'},item('policies','Company policies',Files,'Company'),settings],
   employee: [dashboard,item('profile','My profile',UserRound,'My workspace'),item('documents','Documents',Files,'My workspace'),
     item('allocation','My allocation',Layers,'My workspace'),item('leaves','My leave',Palmtree,'My workspace'),
     item('timesheets','My timesheet',Clock,'My workspace'),item('holidays','Holidays',CalendarDays,'Company'),
-    item('announcements','Announcements',Megaphone,'Company'),{...item('team-approvals','Team approvals',ListChecks,'Team'),permission:'team.approvals'},settings],
+    item('announcements','Announcements',Megaphone,'Company'),{...item('team-approvals','Team approvals',ListChecks,'Team'),permission:'team.approvals'},item('policies','Company policies',Files,'Company'),settings],
 }

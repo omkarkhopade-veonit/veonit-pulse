@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 const origin = new URL(process.argv[2] ?? 'http://127.0.0.1:5173')
 assert(['localhost','127.0.0.1','[::1]'].includes(origin.hostname), 'Use a loopback server')
 const capture = process.argv.includes('--capture')
-const directory = 'docs/ui-review/phase-1-step-2'
+const directory = 'docs/ui-review/phase-1-step-3'
 if (capture) await mkdir(directory,{recursive:true})
 const browser = await chromium.launch({channel:'msedge'})
 try {
@@ -23,6 +23,20 @@ try {
   }
   const isDark = () => page.locator('html').evaluate(el=>el.classList.contains('dark'))
   await page.goto('/')
+  await page.getByRole('heading',{name:'Employee sign-in'}).waitFor()
+  await theme.selectOption('light')
+  assert.equal(await page.getByText(/sign up|choose your workspace/i).count(),0)
+  await shot('login-light')
+  await theme.selectOption('dark')
+  await shot('login-dark')
+  if(process.argv.includes('--production')){
+    for(const path of ['/login','/admin/dashboard','/employee/dashboard','/admin/employees','/dev/preview','/dev/status','/employee/dashboard?role=admin']){
+      await page.goto(path)
+      await page.getByRole('heading',{name:'Employee sign-in'}).waitFor()
+      assert.equal(await page.locator('input').count(),0)
+    }
+  } else {
+  await page.goto('/dev/preview')
   await page.getByRole('link',{name:/Admin workspace/}).click()
   await page.getByRole('heading',{name:'Workforce overview'}).waitFor()
   await page.getByRole('link',{name:'Employees',exact:true}).click()
@@ -66,22 +80,38 @@ try {
   }
   await page.goto('/employee/dashboard')
   await page.getByText('Mandatory · Draft').waitFor()
-  await page.getByLabel('Preview scenario').selectOption('billable')
-  await page.getByText('Optional · Draft').waitFor()
-  await page.getByText('Atlas Modernization').waitFor()
+  await page.getByRole('heading',{name:'Welcome, Mira'}).waitFor()
+  if(capture)await page.locator('section').filter({has:page.getByRole('heading',{name:'Pending Tasks'})}).screenshot({path:directory+'/pending-tasks.png'})
+  await page.goto('/admin/dashboard')
+  if(capture)await page.locator('[data-slot="card"]').filter({has:page.getByRole('heading',{name:'Workforce allocation'})}).screenshot({path:directory+'/management.png'})
+  for(const scenario of ['billable','management','clear']){
+    await page.goto('/dev/preview')
+    await page.getByLabel('Employee fixture').selectOption(scenario)
+    await page.getByRole('link',{name:/Employee workspace/}).click()
+    if(scenario==='billable')await page.getByText('Correct returned timesheet').waitFor()
+    else await page.getByText(/all caught up/).waitFor()
+  }
+  await shot('employee-clear')
+  await page.getByRole('link',{name:'VeonIT Company Policies',exact:true}).click()
+  await page.getByRole('heading',{name:'Planned module'}).waitFor()
+  await shot('policies')
   await page.goto('/not-a-page')
   await page.getByRole('heading',{name:'Page not found'}).waitFor()
   await page.goto('/dev/status')
   await page.getByText('Connected',{exact:true}).waitFor()
   await page.getByText('Not Configured').waitFor()
-  await shot('development-status')
+  }
   assert.deepEqual(issues,[])
   for(const [path,status,body] of [['/api/v1/health',200],['/api',404],['/api/v1/invalid',404],['/api/v1/invalid',400,'{'],['/api/v1/invalid',413,JSON.stringify('a'.repeat(20000))]]) {
     const response=await fetch(new URL(path,origin),{method:body?'POST':'GET',headers:{accept:'text/html','content-type':'application/json'},body})
     assert.equal(response.status,status)
+    assert.equal(response.headers.get("x-powered-by"),null)
     assert.match(response.headers.get('content-type'),/application\/json/)
     const json=await response.json()
     assert.equal(json.success,status===200)
+    assert.match(response.headers.get('x-request-id'),/^[a-f0-9-]{36}$/)
+    assert.equal(response.headers.get('x-content-type-options'),'nosniff')
+    if(status!==200)assert.equal(json.requestId,response.headers.get('x-request-id'))
     if(status===200) {assert.equal(response.headers.get('cache-control'),'no-store');assert.equal(json.runtime,'Cloudflare Workers');assert.equal(json.framework,'Express.js')}
   }
   console.log('Passed route, theme, responsive, keyboard, browser and API checks at '+origin.origin)

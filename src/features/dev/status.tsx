@@ -1,16 +1,9 @@
 import { useEffect, useState } from 'react'
 import { PageHeader, Panel, Facts, Feedback } from '@/components/common/panels'
 
-type Connection = 'Checking' | 'Connected' | 'Unavailable'
+import { fetchHealth } from '@/lib/api-client'
 
-function validHealth(data: unknown): boolean {
-  if (!data || typeof data !== 'object') return false
-  const health = data as Record<string, unknown>
-  return health.success === true && health.application === 'VeonIT Pulse'
-    && health.framework === 'Express.js' && health.runtime === 'Cloudflare Workers'
-    && health.version === '1.0.0' && health.message === 'VeonIT Pulse API is running'
-    && typeof health.timestamp === 'string' && Number.isFinite(Date.parse(health.timestamp))
-}
+type Connection = 'Checking' | 'Connected' | 'Unavailable'
 
 export function DevStatus() {
   const [connection, setConnection] = useState<Connection>('Checking')
@@ -20,9 +13,7 @@ export function DevStatus() {
     const timeout = window.setTimeout(() => controller.abort('timeout'), 10000)
     async function check() {
       try {
-        const response = await fetch('/api/v1/health', { signal: controller.signal, cache: 'no-store' })
-        if (!response.ok || !response.headers.get('content-type')?.includes('application/json')
-          || !validHealth(await response.json())) throw new Error('Invalid health response')
+        await fetchHealth(controller.signal)
         if (!controller.signal.aborted) setConnection('Connected')
       } catch {
         if (!controller.signal.aborted || controller.signal.reason === 'timeout') setConnection('Unavailable')
@@ -38,7 +29,7 @@ export function DevStatus() {
     ['Local Workers runtime', connection === 'Connected' ? 'Verified' : connection === 'Checking' ? 'Checking' : 'Unverified'],
     ['Database', 'Not Configured'],
   ]
-  return <><PageHeader title="Development status" description="Local integration checks · Phase 1, Step 2"/><Panel title="Service health">
+  return <><PageHeader title="Development status" description="Local integration checks · Phase 1, Step 3"/><Panel title="Service health">
     <div aria-live="polite"><Facts rows={rows}/></div>
     {connection === 'Unavailable' && <Feedback error>The health endpoint could not be verified.</Feedback>}
     {connection === 'Checking' && <Feedback>Checking the local Worker…</Feedback>}

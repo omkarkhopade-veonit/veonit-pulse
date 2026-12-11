@@ -20,3 +20,5 @@ src/index.css connects Tailwind v4 and the shadcn theme. src/App.css defines Pul
 Theme selection supports light, dark and system. An early document script sets the initial class before React paints. Only the preference is persisted. System changes update live. Native selects, visible focus rings, a skip link, named icon controls, a Radix modal drawer and reduced-motion rules support keyboard and assistive-technology use.
 
 At 1100px the metrics switch to two columns, at 850px workspace navigation becomes a drawer, and at 620px detail panels stack. Check desktop and mobile in both themes after layout changes.
+
+Step 3 retains these tokens. Management has its own labeled segment. The employee task panel spans the content width before allocation. Link each action to its module and display the same derived count in the KPI. Keep fixture controls off ordinary pages.

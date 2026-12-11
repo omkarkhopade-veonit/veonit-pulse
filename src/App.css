@@ -50,3 +50,5 @@ h2 { font-size:1.02rem; font-weight:640; letter-spacing:-.02em; }
 @media(max-width:850px){.shell,.shell.collapsed {display:block;}.desktop-side,.desktop-toggle {display:none;}.mobile-toggle {display:inline-flex;}.content {padding:22px;}}
 @media(max-width:620px){.two-col,.entry-grid {grid-template-columns:1fr;}.content {padding:18px 14px;}.topbar {gap:5px;}.crumb span,.crumb svg {display:none;}.controls {gap:9px;}.stat {padding:13px;}.metrics {gap:9px;}.stat-label {align-items:flex-start;}.date {margin-top:3px;}.panel {padding:16px;}.heading-row {margin-bottom:16px;}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important;}}
+
+.tone-management {background:var(--muted-foreground)}
