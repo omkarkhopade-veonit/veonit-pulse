@@ -1,0 +1,2 @@
+# Repeatable checks
+Run the existing Vitest and UI regression suites. In a loopback dev session run scripts/local-session.mjs for admin and employee with --check. The admin test persists a department, rejects an invalid RM, creates an employee using the same number after rollback, verifies reload and rejects a duplicate. The employee test verifies 403 on the directory and department listing. Browser checks intentionally add synthetic records to the local database. In production-mode preview repeat the existing --production suite and verify local fixture cookies are denied.

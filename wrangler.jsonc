@@ -6,6 +6,7 @@
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "veonit-pulse",
 	"main": "worker/index.ts",
+ "d1_databases": [{"binding":"DB","database_name":"pulse-local","database_id":"00000000-0000-4000-8000-000000000001","migrations_dir":"migrations"}],
 	"compatibility_date": "2026-12-08",
 	"compatibility_flags": ["nodejs_compat", "enable_nodejs_http_server_modules"],
 	"assets": {

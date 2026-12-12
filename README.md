@@ -37,3 +37,6 @@ The current screen uses provisional colors. Step 2 installed Tailwind CSS 4.3.5,
 ## Local preview and verification
 
 Open / or /login for employee sign-in guidance. Live authentication is pending. For synthetic dashboards explicitly set $env:VITE_PULSE_PREVIEW='1' in PowerShell before starting Vite on loopback, then open /dev/preview. Only this local mode exposes /dev/status. See [testing](docs/TESTING_STRATEGY.md), [architecture](docs/BACKEND_ARCHITECTURE.md), and the [stakeholder change register](docs/requirements/STAKEHOLDER_REVIEW_2026-12-11.md).
+
+## Local persisted MVP checkpoint
+See [running instructions](docs/LOCAL_MVP.md) and [verified coverage](docs/REQUIREMENTS_COVERAGE.md).

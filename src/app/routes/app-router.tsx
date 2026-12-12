@@ -1,3 +1,4 @@
+import { Account } from '@/features/account'
 import { useState } from 'react'
 import { Login } from '@/features/dev/login'
 import { fixtures, type Scenario } from '@/features/employee/tasks'
@@ -23,7 +24,7 @@ export function AppRouter() {
  const [scenario,setScenario]=useState<Scenario>('internal')
  const preview=import.meta.env.DEV && import.meta.env.VITE_PULSE_PREVIEW==='1' && ['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  const login=<Standalone><Login/></Standalone>
- return <BrowserRouter><Routes><Route path="/" element={login}/><Route path="/login" element={login}/>
+ return <BrowserRouter><Routes><Route path="/account" element={<Standalone><Account/></Standalone>}/><Route path="/" element={login}/><Route path="/login" element={login}/>
  <Route path="/dev/preview" element={preview?<Standalone><Preview/><label>Employee fixture <select value={scenario} onChange={e=>setScenario(e.target.value as Scenario)}>{Object.keys(fixtures).map(key=><option key={key}>{key}</option>)}</select></label></Standalone>:login}/>
  {(['admin','employee'] as Workspace[]).map(workspace=><Route key={workspace} path={workspace} element={preview?<AppShell workspace={workspace}/>:login}>
  {navigation[workspace].map(item=><Route key={item.slug} path={item.slug} element={item.slug==='dashboard'?(workspace==='admin'?<AdminDashboard/>:<EmployeeDashboard employee={fixtures[scenario]}/>):<>

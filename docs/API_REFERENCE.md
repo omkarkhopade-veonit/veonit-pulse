@@ -1,0 +1,2 @@
+# Workforce API
+The existing GET /api/v1/health is public. Under /api/v1/workforce, GET /me resolves the verified active account. Admin-only GET and POST /departments list and create; GET and POST /employees list (up to 500) and create. Employee creation accepts number, name, email, departmentId, locationId and managerId. It returns 201 only after the write batch commits. Invitations are queued locally. No email is delivered.

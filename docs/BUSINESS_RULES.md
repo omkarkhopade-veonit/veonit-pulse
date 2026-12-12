@@ -1,0 +1,2 @@
+# Current rules
+Account email and number are unique. Department and location are mandatory when creating an employee. Creation requires an active internally granted RM. A customer-site manager has no authority. Roles are independent from management classification. All subsequent policy rules remain governed by the confidential PRD and stakeholder change register. Persisted leave, time, uploads and approvals remain pending.

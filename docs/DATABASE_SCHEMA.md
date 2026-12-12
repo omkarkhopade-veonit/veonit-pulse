@@ -1,0 +1,4 @@
+# Local database checkpoint
+The provisional local D1 binding is DB. Drizzle schema worker/db/schema.ts generates two versioned migrations for departments, locations, employees, role_grants, customers, projects, assignments, reporting_lines, invitations and audit_events. Employee number and normalized email are unique. Foreign keys protect master records. One open assignment per employee is enforced by a partial index. Historical interval overlap, immutable history and date-effective reporting still require implementation before assignment writes are exposed.
+
+Employee creation batches employee, authorized internal RM, initial role, invitation and audit writes. A missing RM causes rollback. Seed data uses reserved example.invalid addresses and stable IDs. Reporting line history and production data migration are pending.

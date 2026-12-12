@@ -1,0 +1,8 @@
+import {useState,useEffect} from 'react'
+type Row={number:string;name:string;email:string}
+export function Directory(){
+ const [rows,setRows]=useState<Row[]>([]),[status,setStatus]=useState(''),[revision,refresh]=useState(0)
+ useEffect(()=>{const c=new AbortController();fetch('/api/v1/workforce/employees',{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();setRows((await r.json()).data)}).catch(()=>{if(!c.signal.aborted)setStatus('Directory unavailable')});return ()=>c.abort()},[revision])
+ return <section className="panel mt-5"><h2>Employee directory</h2><ul>{rows.map(e=><li key={e.number}>{e.name} · {e.number}</li>)}</ul><form className="grid gap-2 mt-4" onSubmit={async event=>{event.preventDefault();const form=event.currentTarget;const input=Object.fromEntries(new FormData(form));try{const response=await fetch('/api/v1/workforce/employees',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...input,departmentId:Number(input.departmentId),locationId:Number(input.locationId),managerId:Number(input.managerId)})});if(!response.ok)throw Error();setStatus('Employee created. Invitation queued locally.');form.reset();refresh(n=>n+1)}catch{setStatus('Creation failed. Check identifiers and unique details.')}}}>
+ {Object.entries({name:'Employee name',number:'Employee number',email:'Corporate email',departmentId:'Department ID',locationId:'Location ID',managerId:'Internal RM ID'}).map(([key,label])=><label key={key}>{label}<input className="border rounded ml-2" required name={key} type={key.endsWith('Id')?'number':key==='email'?'email':'text'}/></label>)}<button className="retry">Create employee</button></form><p role="status">{status}</p></section>
+}

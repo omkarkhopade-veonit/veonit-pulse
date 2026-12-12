@@ -35,3 +35,6 @@ Verified Node 24.15.0, npm 12.0.2, React 19.3.1, Express 5.3.0, Vite 8.4.2, Clou
 ## Phase 1, Step 3 ? 11 December 2026
 
 Baseline 79a5cb8 passed typecheck, lint, build and browser checks on develop. Implemented single login, gated preview, workforce and task revisions, policy placeholders, modular Worker, correlation, validation and typed health client. Verified real local Worker responses and normal production route guards. Twelve screenshots are under docs/ui-review/phase-1-step-3. Five pages passed selected axe checks in both themes. See TESTING_STRATEGY.md and requirements/STAKEHOLDER_REVIEW_2026-12-11.md. No infrastructure provisioned. Next: Step 4 ? GitHub Development Workflow, QA Environment Foundation and Repository Governance.
+
+## Step 4 accelerated MVP · partial checkpoint
+develop at c52f021; legitimate .gitignore change preserved. Two local migrations applied, seed rerun successfully. Admin and Employee account browser checks passed against local D1. Baseline 14 Vitest cases, typecheck, lint, build, UI regression and production fixture rejection verified. Known issues and remaining gates: see REQUIREMENTS_COVERAGE.md and SECURITY_REVIEW.md. Next resume with directory editing/deactivation, full scope checks and onboarding/outbox lifecycle before exposing additional workflow writes.

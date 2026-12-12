@@ -1,0 +1,13 @@
+import {sqliteTable,text,integer,uniqueIndex,check} from 'drizzle-orm/sqlite-core'
+import {sql} from 'drizzle-orm'
+export const departments=sqliteTable('departments',{id:integer().primaryKey(),name:text().notNull().unique()})
+export const locations=sqliteTable('locations',{id:integer().primaryKey(),name:text().notNull().unique()})
+export const employees=sqliteTable('employees',{id:integer().primaryKey(),number:text().notNull().unique(),email:text().notNull().unique(),name:text().notNull(),departmentId:integer().notNull().references(()=>departments.id),locationId:integer().notNull().references(()=>locations.id),active:integer({mode:'boolean'}).notNull().default(true),management:integer({mode:'boolean'}).notNull().default(false)},t=>[check('normalized_email',sql`${t.email}=lower(trim(${t.email}))`)])
+export const grants=sqliteTable('role_grants',{employeeId:integer().notNull().references(()=>employees.id),role:text().notNull()},t=>[uniqueIndex('one_grant').on(t.employeeId,t.role),check('valid_role',sql`${t.role} in ('admin','employee','rm','leadership')`)])
+export const customers=sqliteTable('customers',{id:integer().primaryKey(),name:text().notNull().unique(),internal:integer({mode:'boolean'}).notNull().default(false)})
+export const projects=sqliteTable('projects',{id:integer().primaryKey(),customerId:integer().notNull().references(()=>customers.id),name:text().notNull()},t=>[uniqueIndex('customer_project').on(t.customerId,t.name)])
+export const assignments=sqliteTable('assignments',{id:integer().primaryKey(),employeeId:integer().notNull().references(()=>employees.id),projectId:integer().notNull().references(()=>projects.id),managerId:integer().notNull().references(()=>employees.id),start:text().notNull(),end:text()},t=>[uniqueIndex('one_current_assignment').on(t.employeeId).where(sql`${t.end} is null`),check('assignment_dates',sql`${t.end} is null or ${t.end} >= ${t.start}`),check('different_manager',sql`${t.managerId} <> ${t.employeeId}`)])
+
+export const reportingLines=sqliteTable('reporting_lines',{employeeId:integer('employee_id').primaryKey().references(()=>employees.id),managerId:integer('manager_id').notNull().references(()=>employees.id)},t=>[check('different_people',sql`${t.employeeId} <> ${t.managerId}`)])
+export const invitations=sqliteTable('invitations',{employeeId:integer('employee_id').primaryKey().references(()=>employees.id),state:text().notNull().default('queued')})
+export const auditEvents=sqliteTable('audit_events',{id:integer().primaryKey(),actorId:integer('actor_id').notNull().references(()=>employees.id),event:text().notNull(),subjectId:integer('subject_id').notNull().references(()=>employees.id),createdAt:text().notNull().default(sql`CURRENT_TIMESTAMP`)})

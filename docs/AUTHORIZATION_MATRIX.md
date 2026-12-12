@@ -1,0 +1,2 @@
+# Implemented authorization
+An active registered employee can read their own account. An active registered Admin additionally has directory and department create/list access. RM and Leadership gain no additional endpoints yet. No HR document or approval operation exists. Production requires signed RS256 Cloudflare Access assertions with configured issuer and audience, exp, iat, sub and verified email matching D1. Live verification awaits approved configuration.
