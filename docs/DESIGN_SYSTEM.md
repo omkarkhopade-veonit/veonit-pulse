@@ -22,3 +22,5 @@ Theme selection supports light, dark and system. An early document script sets t
 At 1100px the metrics switch to two columns, at 850px workspace navigation becomes a drawer, and at 620px detail panels stack. Check desktop and mobile in both themes after layout changes.
 
 Step 3 retains these tokens. Management has its own labeled segment. The employee task panel spans the content width before allocation. Link each action to its module and display the same derived count in the KPI. Keep fixture controls off ordinary pages.
+
+Step 5 uses the corporate blue, navy and green documented in VEONIT_BRAND_ALIGNMENT.md. Keep status words visible independently of color.

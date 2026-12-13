@@ -16,3 +16,7 @@ The committed assessment at 6808bea was 17/100. The recovered worktree and conti
 | Q01 QA and release - partial | 5 | 4: 14 unit/middleware cases and build (1), development and production route checks (1), signed DB/R2 workflows including races (1), mobile overflow, control naming, focus and role regression checks (1) | scripts/check-*.mjs, scripts/local-session.mjs, docs/ui-review/phase-1-step-4 | Independent accessibility, security and Ankita's restricted QA |
 
 **Local functional implementation: 80/100. Verified requirements coverage: 80/100. Production readiness: 0/5 approved release gates (0%).** Release gates cover identity, data/storage, security, recovery and QA/release. The local SQLite restore uses synthetic data. Live Access, remote D1, remote R2, invitation delivery and managed recovery remain unverified.
+
+## Step 5 interim reassessment
+
+D01 earns one additional point for exercised clean-fixture review and private release on local D1/R2 (scripts/check-document-release.mjs). D01 is now 6/8. All other rows retain their original scores and weights. Overall 81/100, previously 80/100. No point awarded for a live scanner. Production gates remain 0/5. The matrix combines local and externally dependent criteria without individual weights for all outstanding items, so a local-only percentage cannot be derived from these weights alone.

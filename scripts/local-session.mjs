@@ -34,7 +34,7 @@ if(identity==='init'){
  for(const [field,value] of Object.entries(payload))await page.locator('form').filter({has:page.getByRole('button',{name:'Create employee',exact:true})}).locator('input[name="'+field+'"]').fill(String(value))
  await page.getByRole('button',{name:'Create employee'}).click()
  await page.getByText('Employee created. Invitation queued locally.').waitFor()
- await page.reload();await page.locator('li').filter({hasText:id}).waitFor()
+ await page.reload();await page.getByLabel('Search employees').fill(id);await page.getByRole('row').filter({hasText:id}).waitFor()
  const duplicate=await context.request.post(endpoint,{data:payload})
  if(duplicate.status()!==400)throw Error('Duplicate accepted')
  }else if((await context.request.get(origin+'/api/v1/workforce/employees')).status()!==403)throw Error('Employee could enumerate directory')

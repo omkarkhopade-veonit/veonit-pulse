@@ -17,11 +17,11 @@ export function Administration(){
   const url=URL.createObjectURL(file),link=document.createElement('a')
   link.href=url;link.download='pulse-workforce-totals.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
  }
- return <section className="panel mt-5"><h2>Administration and reports</h2><p role="status">{message}</p>
+ return <section id="reports" className="panel mt-5"><h2>Administration and reports</h2><p role="status">{message}</p>
  <form onSubmit={async e=>{e.preventDefault();try{const r=await fetch(url+'/locations',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});if(!r.ok)throw Error();setName('');refresh(v=>v+1);setMessage('Location saved')}catch{setMessage('Location could not be saved')}}}><label>Location name<input required value={name} onChange={e=>setName(e.target.value)}/></label><button>Add location</button></form>
  <details><summary>Locations</summary>{data?.locations.map(l=><p key={l.id}>{l.id} {l.name}</p>)}</details>
  <button onClick={()=>refresh(v=>v+1)}>Refresh reports</button>
- <label>Report year<input maxLength={4} pattern="[0-9]{4}" value={year} onChange={e=>setYear(e.target.value)}/></label><button disabled={!data} onClick={download}>Export displayed totals</button>
+ <label>Report year<input maxLength={4} pattern="[0-9]{4}" value={year} onChange={e=>setYear(e.target.value)}/></label><button disabled={!data} onClick={download}>Export displayed totals</button> {data&&/^([0-9]{4})?$/.test(year)&&<a href={url+'/totals.csv?year='+year} download>Download totals CSV</a>}
  <details><summary>Annual leave by status</summary>{leave.map(r=><p key={[r.period,r.state,r.kind].join('/')}>{r.period} {r.kind} {r.state}: {r.days} days</p>)}</details>
  <details><summary>Weekly timesheet totals</summary>{time.map(r=><p key={r.week+r.state}>{r.week} {r.state}: {r.sheets} sheets, {r.minutes} minutes</p>)}</details>
  <details><summary>Recent audit events</summary>{data?.audit.map(r=><p key={r.id}>{r.createdAt} UTC | {r.event} | Actor {r.actor} | Employee {r.subject}</p>)}</details></section>

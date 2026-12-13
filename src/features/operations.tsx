@@ -17,7 +17,7 @@ export function Operations({admin}:{admin:boolean}){
  const payload=Object.fromEntries(Array.from(new FormData(form),([key,value])=>[key,(key.endsWith('Id')||key==='revision')?Number(value):value]))
  try{const response=await fetch(base+'/'+route,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});if(!response.ok)throw Error();message('Changes saved');form.reset();reload(n=>n+1);window.dispatchEvent(new Event('pulse-data-change'))}catch{message('Changes could not be saved. Check dates, duplicates and active assignments.')}
  }
- return <section className="panel mt-5"><h2>{admin?'Workforce allocations':'My allocation history'}</h2><p role="status">{status}</p>
+ return <section id="allocations" className="panel mt-5"><h2>{admin?'Workforce allocations':'My allocation history'}</h2><p role="status">{status}</p>
  {admin&&data&&<div className="grid gap-4 my-4"><form onSubmit={e=>save(e,'customers')}><label>Customer legal name<input required name="name"/></label><button className="retry">Create customer</button></form>
  <form onSubmit={e=>save(e,'projects')}><Choice name="customerId" label="Project customer" options={data.customers}/><label>Project name<input required name="name"/></label><button className="retry">Create project</button></form>
  <details><summary>Archive a customer or project</summary>{(['customer','project'] as const).map(kind=><form key={kind} onSubmit={e=>save(e,'archive')}><input type="hidden" name="kind" value={kind}/><Choice label={'Archive '+kind} name="recordId" options={kind==='customer'?data.customers:data.projects}/><button>Archive {kind}</button></form>)}</details>

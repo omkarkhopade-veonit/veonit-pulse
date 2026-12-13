@@ -4,7 +4,20 @@ import { AppError } from '../middleware/errors.ts'
 const employeeInput=z.strictObject({number:z.string().trim().min(1).max(32),name:z.string().trim().min(1).max(100),email:z.email().max(255).transform(s=>s.toLowerCase()),departmentId:z.number().int().positive(),locationId:z.number().int().positive(),management:z.boolean().default(false),managerId:z.number().int().positive()})
 export function directory(database:()=>D1Database){
  const router=Router()
- router.get('/',async(_req,res)=>res.json({success:true,data:(await database().prepare('SELECT id,number,name,email,active,departmentId,locationId FROM employees ORDER BY name,id LIMIT 500').all()).results}))
+ router.get('/',async(req,res)=>{
+ const query=z.strictObject({
+   search:z.string().trim().max(100).default(''),
+   page:z.coerce.number().int().min(1).max(10000).default(1),
+   limit:z.coerce.number().int().min(1).max(500).default(500),
+   sort:z.enum(['name','number']).default('name')
+ }).safeParse(req.query)
+ if(!query.success)throw new AppError(400,'VALIDATION_FAILED','Invalid directory filters')
+ const {search,page,limit,sort}=query.data
+ const rows=await database().prepare(`SELECT id,number,name,email,active,departmentId,locationId FROM employees
+ WHERE instr(lower(name),lower(?)) OR instr(lower(number),lower(?)) OR instr(lower(email),lower(?)) OR ?=''
+ ORDER BY ${sort} COLLATE NOCASE,id LIMIT ? OFFSET ?`).bind(search,search,search,search,limit+1,(page-1)*limit).all()
+ res.json({success:true,data:rows.results.slice(0,limit),hasNext:rows.results.length>limit})
+ })
  router.post('/',async(req,res)=>{
  const input=employeeInput.safeParse(req.body)
  if(!input.success)throw new AppError(400,'VALIDATION_FAILED','Invalid employee details')

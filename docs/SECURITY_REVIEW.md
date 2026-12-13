@@ -7,3 +7,11 @@ Server-side access restricts records by owner, assigned RM, explicit Leadership 
 Runtime dependency audit reported zero vulnerabilities. Full npm audit reported four moderate findings through drizzle-kit's development-only esbuild chain. The suggested forced downgrade is breaking. Track a supported remediation and keep tooling loopback-only.
 
 Remaining release checks include live Access configuration and revocation, rate limits, scanner and release authorization, historical permission changes, operational monitoring, least privilege for administrative grants, R2 orphan reconciliation and restore rehearsal. Independent security review and restricted QA remain outstanding.
+
+## Step 5 document boundary
+
+A trusted future adapter would write a result to the private database. The scanner label is descriptive. Database writer access is the trust boundary and must never be granted to browser accounts. No scanner is connected. Quarantined historical uploads without jobs need a controlled rescan. Writes and review events share the database transaction. Owner or designated reviewer is required at download. Storage bytes must match the job digest. Recovery and orphan reconciliation remain open.
+
+The current full audit identifies GHSA-67mh-4wv8-2f99 in esbuild <=0.24.2, through drizzle-kit -> @esbuild-kit/esm-loader -> @esbuild-kit/core-utils -> esbuild. npm counts four moderate affected packages. Its suggested downgrade to drizzle-kit 0.18.1 is breaking. Avoid the affected esbuild development server.
+
+The Step 5 document fixture also replaces its own R2 bytes, expects download denial, restores the original bytes, then checks download recovery and review audit history. The runtime-only dependency audit found zero vulnerabilities.

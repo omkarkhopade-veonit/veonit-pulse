@@ -55,3 +55,5 @@ node scripts/check-ui.mjs http://127.0.0.1:5279 --production
 npm.cmd audit
 npm.cmd audit --omit=dev
 ```
+
+Step 5 requires migration 0015. Run python scripts/check-document-scans.py for disposable scan-result checks. Against a seeded loopback instance, run node scripts/check-document-release.mjs http://127.0.0.1:5276. It creates a uniquely named synthetic category and submits a fixture result scoped to the newly uploaded bytes.

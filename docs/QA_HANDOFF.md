@@ -10,3 +10,5 @@ Use docs/LOCAL_MVP.md for loopback setup. Run scripts/check-workflows.mjs only o
 6. Check mobile layout, keyboard focus, form errors and screen-reader navigation on both authenticated workspaces. Capture failures with synthetic IDs and request correlation only.
 
 Restricted QA deployment needs a separate identity policy, private storage, isolated data, approved hostname and release authorization. The local evidence covers development only.
+
+Step 5 local checkpoint is uncommitted on develop, based on 123228c, migration 0015. QA can exercise the fixture release cases in QA_TEST_CASES.md. Record the role, browser, viewport, synthetic record ID, steps, expected/actual result and request correlation ID. Exclude cookies, JWTs and document bytes from defect reports.

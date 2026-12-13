@@ -191,6 +191,11 @@ try{
  await a.getByLabel('Report year').fill(String(grantYear))
  await a.getByText('Annual leave by status',{exact:true}).click()
  await a.getByText(grantYear+' pto approved: 2 days',{exact:true}).waitFor()
+ const csvPath=base+'/administration/totals.csv?year='+grantYear
+ assert.equal((await employee.request.get(csvPath)).status(),403)
+ const csv=await admin.request.get(csvPath)
+ assert.equal(csv.status(),200)
+ assert((await csv.text()).includes('"leave","'+grantYear+'","approved","pto","2"'))
  const downloading=a.waitForEvent('download');await a.getByRole('button',{name:'Export displayed totals'}).click()
  const download=await downloading;const contents=JSON.parse(await readFile(await download.path(),'utf8'))
  assert.deepEqual(contents.leave,[{period:String(grantYear),state:'approved',kind:'pto',days:2}])
@@ -203,8 +208,9 @@ try{
  assert(!(await get(employee,'/overview')).personal.tasks.some(r=>r.title==='Submit '+documentName))
  const documentList=async()=> (await get(employee,'/documents')).documents.filter(r=>r.category==='Synthetic sample')
  let document
- for(let i=0;i<20;i++){document=(await documentList())[0];if(document?.status==='quarantined')break;await new Promise(r=>setTimeout(r,100))}
- assert.equal(document.status,'quarantined')
+ for(let i=0;i<20;i++){document=(await documentList())[0];if(document?.status==='scan_pending')break;await new Promise(r=>setTimeout(r,100))}
+ assert.equal(document.status,'scan_pending')
+ await status(post(admin,'/documents/'+document.id+'/release',{}),404)
  assert.equal((await employee.request.get(base+'/documents/'+document.id+'/download')).status(),404)
  await status(post(employee,'/documents/'+document.id+'/correction',{note:'Review it'}),404)
  await status(post(admin,'/documents/'+document.id+'/correction',{note:'Replace synthetic sample'}),200)
@@ -234,7 +240,7 @@ try{
  const overview=await get(admin,'/overview')
  assert.equal(overview.admin.workforce.reduce((sum,row)=>sum+row.count,0),overview.admin.departments.reduce((sum,row)=>sum+row.count,0))
  assert.equal((await get(employee,'/overview')).admin,undefined)
- await mkdir('docs/ui-review/phase-1-step-4',{recursive:true});await e.reload();await e.getByLabel('Week starting',{exact:false}).fill(week);await e.getByText('approved · 2400 target minutes',{exact:true}).waitFor()
+ await mkdir('docs/ui-review/phase-1-step-5',{recursive:true});await e.reload();await e.getByLabel('Week starting',{exact:false}).fill(week);await e.getByText('approved · 2400 target minutes',{exact:true}).waitFor()
  for(const page of [a,e]){
  assert.equal(await page.locator('main').count(),1)
  assert.equal(await page.getByRole('heading',{level:1}).count(),1)
@@ -243,10 +249,28 @@ try{
  await page.keyboard.press('Tab')
  assert(await page.evaluate(()=>document.activeElement!==document.body))
  }
- await e.screenshot({path:'docs/ui-review/phase-1-step-4/employee-workflows.png',fullPage:true})
- await a.screenshot({path:'docs/ui-review/phase-1-step-4/admin-workflows.png',fullPage:true})
- await e.setViewportSize({width:360,height:800})
- assert(await e.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Account mobile overflow')
- await e.screenshot({path:'docs/ui-review/phase-1-step-4/mobile-workflows.png',fullPage:true})
+ await e.screenshot({path:'docs/ui-review/phase-1-step-5/employee-workflows.png',fullPage:true})
+ await a.screenshot({path:'docs/ui-review/phase-1-step-5/admin-workflows.png',fullPage:true})
+ const evidence='docs/ui-review/phase-1-step-5/'
+ await a.getByLabel('Search employees').fill('Sample Employee')
+ const directory=a.locator('section').filter({has:a.getByRole('heading',{name:'Employee directory',exact:true})})
+ await directory.getByRole('button',{name:'Edit Sample Employee',exact:true}).waitFor()
+ await directory.screenshot({path:evidence+'directory.png'})
+ await directory.getByRole('button',{name:'Edit Sample Employee',exact:true}).click()
+ await a.getByRole('dialog').screenshot({path:evidence+'employee-editor.png'})
+ await a.keyboard.press('Escape')
+ assert.equal(await a.getByLabel('Search employees').inputValue(),'Sample Employee')
+ await a.locator('#documents').screenshot({path:evidence+'document-review.png'})
+ const login=await browser.newPage()
+ await login.goto(origin+'/login')
+ await login.screenshot({path:evidence+'login.png'})
+ await login.close()
+ for(const width of [1440,1280,1024,768,390,360]){
+   for(const page of [a,e]){
+     await page.setViewportSize({width,height:800})
+     assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Account overflow at '+width)
+   }
+ }
+ await e.screenshot({path:'docs/ui-review/phase-1-step-5/mobile-workflows.png',fullPage:true})
  console.log('PASS signed workforce, onboarding, allocation, policies, RM history, documents, leave journal, weekly time, reports, access controls and responsive account checks')
 }finally{await browser.close()}

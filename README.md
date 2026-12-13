@@ -40,3 +40,5 @@ Open / or /login for employee sign-in guidance. Live authentication is pending. 
 
 ## Local persisted MVP checkpoint
 See [running instructions](docs/LOCAL_MVP.md) and [verified coverage](docs/REQUIREMENTS_COVERAGE.md).
+
+For the Step 5 local document-release and directory checkpoint, see [development progress](docs/DEVELOPMENT_PROGRESS.md) and [QA handoff](docs/QA_HANDOFF.md).
