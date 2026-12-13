@@ -1,2 +1,12 @@
-# Implemented authorization
-An active registered employee can read their own account. An active registered Admin additionally has directory and department create/list access. RM and Leadership gain no additional endpoints yet. No HR document or approval operation exists. Production requires signed RS256 Cloudflare Access assertions with configured issuer and audience, exp, iat, sub and verified email matching D1. Live verification awaits approved configuration.
+# Implemented access
+
+| Actor | Server-enforced access |
+|---|---|
+| Anonymous | Health and session discovery. Workforce records require authentication. |
+| Active employee | Own profile/contact, organization reporting history, assignments, tasks, inbox, time, leave, document submissions and eligible publications. |
+| Internal RM | Assigned timesheet submissions and assigned leave requests. Self-review is denied. |
+| Leadership | Leave review requires the Leadership role and a matching department grant. Timesheet review requires independent RM authority. |
+| Document reviewer | Explicit reviewer grant for document metadata and correction. Owner self-review is denied. Downloads require verified status and ownership or reviewer authority. |
+| Admin | Directory and organization management, onboarding, customer/project/assignment management, calendars, annual grants, publications, aggregate reports and recent audit. Approval operations enforce their own grants. |
+
+Production identity requires a signed Access assertion with configured issuer and audience and an active corporate employee. The development adapter accepts only the reserved signed loopback fixtures. See SECURITY_REVIEW.md.

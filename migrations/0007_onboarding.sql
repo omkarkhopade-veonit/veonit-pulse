@@ -1,0 +1,12 @@
+CREATE TABLE employee_contacts(employee_id INTEGER PRIMARY KEY REFERENCES employees(id),phone TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE onboarding_items(id INTEGER PRIMARY KEY,employee_id INTEGER NOT NULL REFERENCES employees(id),title TEXT NOT NULL,complete INTEGER NOT NULL DEFAULT 0 CHECK(complete IN(0,1)),created_by INTEGER NOT NULL REFERENCES employees(id),completed_by INTEGER REFERENCES employees(id));
+CREATE INDEX onboarding_owner ON onboarding_items(employee_id,complete);
+CREATE TABLE notifications(id INTEGER PRIMARY KEY,recipient INTEGER NOT NULL REFERENCES employees(id),message TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,read_at TEXT);
+CREATE INDEX notification_inbox ON notifications(recipient,id);
+CREATE TRIGGER notify_onboarding AFTER INSERT ON onboarding_items BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.employee_id,'A new onboarding requirement is available.'); END;
+CREATE TRIGGER notify_document AFTER UPDATE OF status ON employee_documents WHEN NEW.status='correction' BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.owner,'A document needs correction.'); END;
+CREATE TRIGGER notify_leave_submission AFTER INSERT ON leave_requests BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.manager_id,'A leave request needs review.'); END;
+CREATE TRIGGER notify_leave_decision AFTER UPDATE OF state ON leave_requests WHEN NEW.state IN ('approved','rejected') BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.employee_id,'A leave decision is available.'); END;
+CREATE TRIGGER notify_time_new AFTER INSERT ON timesheets WHEN NEW.state='submitted' BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.manager_id,'A weekly timesheet needs review.'); END;
+CREATE TRIGGER notify_time_resubmit AFTER UPDATE OF state ON timesheets WHEN NEW.state='submitted' BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.manager_id,'A weekly timesheet needs review.'); END;
+CREATE TRIGGER notify_time_decision AFTER UPDATE OF state ON timesheets WHEN NEW.state IN ('approved','returned') BEGIN INSERT INTO notifications(recipient,message) VALUES(NEW.employee_id,'A timesheet decision is available.'); END;

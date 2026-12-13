@@ -1,3 +1,11 @@
+import {administration} from './administration.ts'
+import {onboarding} from './onboarding.ts'
+import {documents} from './documents.ts'
+import {overview} from './overview.ts'
+import {leave} from './leave.ts'
+import {time} from './time.ts'
+import {publications} from './publications.ts'
+import {operations} from './allocations.ts'
 import {directory} from './directory.ts'
 import { Router } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
@@ -5,18 +13,21 @@ import { drizzle } from 'drizzle-orm/d1'
 import { and,eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { employees,grants,departments } from '../db/schema.ts'
-type Bindings={DB:D1Database;PULSE_FIXTURE_KEY?:string;ACCESS_ISSUER?:string;ACCESS_AUDIENCE?:string}
+type Bindings={DOCUMENTS:R2Bucket;DB:D1Database;PULSE_FIXTURE_KEY?:string;ACCESS_ISSUER?:string;ACCESS_AUDIENCE?:string}
 export function workforce(bindings:()=>Bindings){
  const router=Router()
  router.use(async(req,res,next)=>{
  const env=bindings()
+ if(!['GET','HEAD','OPTIONS'].includes(req.method) && (req.get('sec-fetch-site')==='cross-site' || (req.get('origin') && req.get('origin')!==req.protocol+'://'+req.get('host')))){
+ res.status(403).json({success:false,code:'FORBIDDEN',error:'Cross-origin request denied',requestId:res.locals.requestId});return
+ }
  const token=req.get('Cf-Access-Jwt-Assertion')
  let email:string
  try{
  const fixture=req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith('pulse_fixture='))?.slice(14)
  if(import.meta.env.DEV && req.hostname==='127.0.0.1' && env.PULSE_FIXTURE_KEY?.length===64 && fixture){
  const {payload}=await jwtVerify(fixture,new TextEncoder().encode(env.PULSE_FIXTURE_KEY),{issuer:'pulse-local-fixture',audience:'loopback',algorithms:['HS256'],requiredClaims:['exp']})
- email=z.enum(['admin@example.invalid','employee@example.invalid']).parse(payload.email)
+ email=z.enum(['admin@example.invalid','employee@example.invalid','leadership@example.invalid','alternate@example.invalid']).parse(payload.email)
  }else{
  if(!token||!env.ACCESS_ISSUER||!env.ACCESS_AUDIENCE)throw Error()
  const issuer=new URL(env.ACCESS_ISSUER)
@@ -24,8 +35,9 @@ export function workforce(bindings:()=>Bindings){
  const keys=createRemoteJWKSet(new URL('/cdn-cgi/access/certs',issuer))
  const {payload}=await jwtVerify(token,keys,{issuer:issuer.origin,audience:env.ACCESS_AUDIENCE,algorithms:['RS256'],requiredClaims:['exp','iat','sub','email']})
  email=z.email().parse(payload.email).toLowerCase()
+ if(!email.endsWith('@veonit.com'))throw Error()
  }
- }catch{res.status(401).json({success:false,error:'Invalid identity',code:'UNAUTHORIZED',requestId:res.locals.requestId});return}
+ }catch{if(req.method==='GET'&&req.path==='/session'){res.json({authenticated:false});return}res.status(401).json({success:false,error:'Invalid identity',code:'UNAUTHORIZED',requestId:res.locals.requestId});return}
  const db=drizzle(env.DB)
  const person=await db.select().from(employees).where(and(eq(employees.email,email),eq(employees.active,true))).get()
  if(!person){res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId});return}
@@ -33,8 +45,17 @@ export function workforce(bindings:()=>Bindings){
  res.locals.admin=Boolean(await db.select().from(grants).where(and(eq(grants.employeeId,person.id),eq(grants.role,'admin'))).get())
  next()
  })
+ router.get('/session',(_req,res)=>res.json({authenticated:true}))
+ router.use('/publications',publications(()=>bindings().DB))
+ router.use('/overview',overview(()=>bindings().DB))
+ router.use('/leave',leave(()=>bindings().DB))
+ router.use('/documents',documents(()=>bindings().DB,()=>bindings().DOCUMENTS))
+ router.use('/onboarding',onboarding(()=>bindings().DB))
+ router.use('/time',time(()=>bindings().DB))
+ router.use('/operations',operations(()=>bindings().DB))
  router.get('/me',(_req,res)=>res.json({success:true,data:res.locals.person,workspace:res.locals.admin?'admin':'employee'}))
  router.use((_req,res,next)=>{if(res.locals.admin)return next();res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId})})
+ router.use('/administration',administration(()=>bindings().DB))
  router.use('/employees',directory(()=>bindings().DB))
  router.get('/departments',async(_req,res)=>res.json({success:true,data:await drizzle(bindings().DB).select().from(departments).orderBy(departments.name)}))
  router.post('/departments',async(req,res)=>{

@@ -4,12 +4,12 @@ import { readFile,writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright-core'
 const file='.dev.vars'
 const [identity,origin='http://127.0.0.1:5173']=process.argv.slice(2)
-const accounts={admin:'admin@example.invalid',employee:'employee@example.invalid'}
+const accounts={admin:'admin@example.invalid',employee:'employee@example.invalid',leadership:'leadership@example.invalid'}
 if(identity==='init'){
  await writeFile(file,'PULSE_FIXTURE_KEY="'+randomBytes(32).toString('hex')+'"\n',{flag:'wx'})
  console.log('Created local fixture key. Restart the local Vite development server.')
 }else{
- if(!Object.hasOwn(accounts,identity)||new URL(origin).origin!==origin||new URL(origin).hostname!=='127.0.0.1')throw Error('Use admin or employee and a loopback origin')
+ if(!Object.hasOwn(accounts,identity)||new URL(origin).origin!==origin||new URL(origin).hostname!=='127.0.0.1')throw Error('Use admin, employee or leadership and a loopback origin')
  const key=(await readFile(file,'utf8')).match(/^PULSE_FIXTURE_KEY="([a-f0-9]{64})"$/m)?.[1]
  if(!key)throw Error('Local fixture key unavailable')
  const token=await new SignJWT({email:accounts[identity]}).setProtectedHeader({alg:'HS256'}).setIssuer('pulse-local-fixture').setAudience('loopback').setExpirationTime('10m').sign(new TextEncoder().encode(key))
@@ -20,7 +20,7 @@ if(identity==='init'){
  await context.addCookies([{name:'pulse_fixture',value:token,url:origin,httpOnly:true,sameSite:'Strict'}])
  const page=await context.newPage()
  await page.goto(origin+'/account')
- await page.getByRole('heading',{name:identity==='admin'?'Sample Administrator':'Sample Employee'}).waitFor()
+ await page.getByRole('heading',{name:'Welcome, '+({admin:'Sample Administrator',employee:'Sample Employee',leadership:'Sample Leadership'}[identity])}).waitFor()
  if(smoke){
  const result=await context.request.get(origin+'/api/v1/workforce/departments')
  if(result.status()!==(identity==='admin'?200:403))throw Error('Incorrect access scope')
@@ -31,10 +31,10 @@ if(identity==='init'){
  const endpoint=origin+'/api/v1/workforce/employees'
  const invalid=await context.request.post(endpoint,{data:{...payload,managerId:999999}})
  if(invalid.status()!==400)throw Error('Invalid RM was accepted')
- for(const [field,value] of Object.entries(payload))await page.locator('input[name="'+field+'"]').fill(String(value))
+ for(const [field,value] of Object.entries(payload))await page.locator('form').filter({has:page.getByRole('button',{name:'Create employee',exact:true})}).locator('input[name="'+field+'"]').fill(String(value))
  await page.getByRole('button',{name:'Create employee'}).click()
  await page.getByText('Employee created. Invitation queued locally.').waitFor()
- await page.reload();await page.getByText(new RegExp(id)).waitFor()
+ await page.reload();await page.locator('li').filter({hasText:id}).waitFor()
  const duplicate=await context.request.post(endpoint,{data:payload})
  if(duplicate.status()!==400)throw Error('Duplicate accepted')
  }else if((await context.request.get(origin+'/api/v1/workforce/employees')).status()!==403)throw Error('Employee could enumerate directory')

@@ -1,0 +1,20 @@
+import {useState,useEffect} from 'react'
+type Item={id:number;name:string;title:string;complete:number}
+type Notice={id:number;message:string;read_at:string|null}
+export function Onboarding({admin}:{admin:boolean}){
+ const [items,setItems]=useState<Item[]>([]),[inbox,setInbox]=useState<Notice[]>([]),[phone,setPhone]=useState(''),[rev,setRev]=useState(0),[stamp,refresh]=useState(0),[msg,message]=useState('')
+ const [templates,setTemplates]=useState<{id:number;title:string;active:number}[]>([])
+ const [invitations,setInvitations]=useState<{employee_id:number;name:string;state:string;revision:number;login_url:string|null}[]>([])
+ const api='/api/v1/workforce/onboarding'
+ useEffect(()=>{const c=new AbortController();fetch(api,{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();const d=await r.json();setItems(d.tasks);setInbox(d.inbox);setPhone(d.contact?.phone??'');setRev(d.contact?.revision??0)}).catch(()=>{if(!c.signal.aborted)message('Could not load onboarding')});return ()=>c.abort()},[stamp])
+ useEffect(()=>{if(!admin)return;const ctrl=new AbortController();fetch(api+'/invitations',{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error();setInvitations((await r.json()).data)}).catch(()=>{if(!ctrl.signal.aborted)message('Invitation list unavailable')});return ()=>ctrl.abort()},[admin,stamp])
+ useEffect(()=>{if(!admin)return;const c=new AbortController();fetch(api+'/templates',{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();setTemplates((await r.json()).data)}).catch(()=>{if(!c.signal.aborted)message('Templates unavailable')});return ()=>c.abort()},[admin,stamp])
+ async function save(path:string,method:string,data:unknown){try{const r=await fetch(api+path,{method,headers:{'content-type':'application/json'},body:JSON.stringify(data)});if(!r.ok)throw Error();message('Saved');refresh(n=>n+1);window.dispatchEvent(new Event('pulse-data-change'))}catch{message('Could not save. Reload to check current details.')}}
+ return <section id="onboarding" className="panel mt-5"><h2>Profile and onboarding</h2><p role="status">{msg}</p><form onSubmit={e=>{e.preventDefault();void save('/contact','PUT',{phone,revision:rev})}}><label>My contact phone<input value={phone} maxLength={30} required onChange={e=>setPhone(e.target.value)}/></label><button>Save contact details</button></form>
+ {admin&&<details><summary>New employee checklist templates</summary><form onSubmit={e=>{e.preventDefault();void save('/templates','POST',{title:new FormData(e.currentTarget).get('title')})}}><label>Template requirement<input name="title" required maxLength={160}/></label><button>Add template</button></form>{templates.map(t=><p key={t.id}>{t.title} {t.active?<button onClick={()=>void save('/templates/'+t.id+'/retire','POST',{})}>Retire template</button>:'Retired'}</p>)}</details>}
+ {admin&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/tasks','POST',{title:f.get('title'),employeeId:Number(f.get('employeeId'))})}}><label>Checklist employee ID<input type="number" name="employeeId" required/></label><label>Checklist requirement<input name="title" required/></label><button>Assign requirement</button></form>}
+ {!admin&&items.length>0&&<p>Checklist progress: {items.filter(i=>i.complete).length} of {items.length} complete</p>}
+ {admin&&import.meta.env.DEV&&<details><summary>Local invitation outbox</summary>{invitations.map(i=><p key={i.employee_id}>{i.name} ({i.state}) {i.login_url} <button onClick={()=>void save('/invitations/'+i.employee_id+'/capture','POST',{revision:i.revision})}>{i.login_url?'Resend to local sink':'Capture invitation locally'}</button></p>)}</details>}
+ {items.map(i=><p key={i.id}>{i.name} · {i.title} · {i.complete?'Complete':'Outstanding'} {admin&&!i.complete&&<button onClick={()=>void save('/tasks/'+i.id+'/verify','POST',{})}>Confirm completion</button>}</p>)}
+ <h3>Notifications</h3>{inbox.map(n=><p key={n.id}>{n.message} {n.read_at?'Read':<button onClick={()=>void save('/notifications/'+n.id+'/read','POST',{})}>Mark notification read</button>}</p>)}</section>
+}

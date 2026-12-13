@@ -30,6 +30,14 @@ try {
   await theme.selectOption('dark')
   await shot('login-dark')
   if(process.argv.includes('--production')){
+    const {SignJWT}=await import('jose')
+    const {readFile}=await import('node:fs/promises')
+    const key=(await readFile('.dev.vars','utf8')).match(/^PULSE_FIXTURE_KEY="([a-f0-9]{64})"$/m)?.[1]
+    assert(key,'Initialize a loopback fixture key for the production-rejection test')
+    const jwt=await new SignJWT({email:'admin@example.invalid'}).setProtectedHeader({alg:'HS256'}).setIssuer('pulse-local-fixture').setAudience('loopback').setExpirationTime('10m').sign(new TextEncoder().encode(key))
+    const denied=await page.request.get(origin.origin+'/api/v1/workforce/me',{headers:{cookie:'pulse_fixture='+jwt}})
+    assert.equal(denied.status(),401)
+
     for(const path of ['/login','/admin/dashboard','/employee/dashboard','/admin/employees','/dev/preview','/dev/status','/employee/dashboard?role=admin']){
       await page.goto(path)
       await page.getByRole('heading',{name:'Employee sign-in'}).waitFor()

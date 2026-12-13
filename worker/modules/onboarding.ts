@@ -1,0 +1,64 @@
+import {Router} from 'express'
+import {z} from 'zod'
+import {AppError} from '../middleware/errors.ts'
+const invalid=()=>new AppError(400,'VALIDATION_FAILED','Record changed or invalid input')
+export function onboarding(database:()=>D1Database){
+ const router=Router()
+ router.get('/',async(_req,res)=>{
+ const db=database(),actor=res.locals.person.id
+ const [contact,tasks,inbox]=await db.batch([db.prepare('SELECT phone,revision FROM employee_contacts WHERE employee_id=?').bind(actor),
+ db.prepare('SELECT i.*,e.name FROM onboarding_items i JOIN employees e ON e.id=i.employee_id WHERE i.employee_id=? OR ?=1 ORDER BY i.complete,i.id DESC').bind(actor,Number(res.locals.admin)),
+ db.prepare('SELECT id,message,created_at,read_at FROM notifications WHERE recipient=? ORDER BY id DESC').bind(actor)])
+ res.json({contact:contact.results[0]??null,tasks:tasks.results,inbox:inbox.results})
+ })
+ router.put('/contact',async(req,res)=>{
+ const p=z.strictObject({phone:z.string().trim().regex(/^[+0-9() -]{5,30}$/),revision:z.number().int().min(0)}).safeParse(req.body);if(!p.success)throw invalid()
+ const id=res.locals.person.id,db=database()
+ const [r]=await db.batch([db.prepare('INSERT INTO employee_contacts(employee_id,phone) SELECT ?,? WHERE ?=0 OR EXISTS(SELECT 1 FROM employee_contacts WHERE employee_id=?) ON CONFLICT(employee_id) DO UPDATE SET phone=excluded.phone,revision=revision+1 WHERE revision=?').bind(id,p.data.phone,p.data.revision,id,p.data.revision),
+ db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'contact.updated',? WHERE changes()=1").bind(id,id)])
+ if(!r.meta.changes)throw invalid();res.json({success:true})
+ })
+ router.post('/notifications/:id/read',async(req,res)=>{const r=await database().prepare('UPDATE notifications SET read_at=coalesce(read_at,CURRENT_TIMESTAMP) WHERE id=? AND recipient=?').bind(req.params.id,res.locals.person.id).run();if(!r.meta.changes)throw new AppError(404,'NOT_FOUND','Notification unavailable');res.json({success:true})})
+ router.use((_req,res,next)=>res.locals.admin?next():next(new AppError(403,'FORBIDDEN','Access denied')))
+ router.get('/templates',async(_req,res)=>{
+ res.json({data:(await database().prepare('SELECT id,title,active FROM onboarding_templates ORDER BY title').all()).results})
+ })
+ router.post('/templates',async(req,res)=>{
+ const parsed=z.strictObject({title:z.string().trim().min(1).max(160)}).safeParse(req.body)
+ if(!parsed.success)throw invalid()
+ const r=await database().prepare('INSERT INTO onboarding_templates(title,author) VALUES(?,?) ON CONFLICT DO NOTHING').bind(parsed.data.title,res.locals.person.id).run()
+ if(!r.meta.changes)throw invalid()
+ res.sendStatus(201)
+ })
+ router.post('/templates/:id/retire',async(req,res)=>{
+ const r=await database().prepare('UPDATE onboarding_templates SET active=0 WHERE id=? AND active=1').bind(req.params.id).run()
+ if(!r.meta.changes)throw invalid()
+ res.sendStatus(200)
+ })
+ router.get('/invitations',async(_req,res)=>{
+ const rows=await database().prepare(`SELECT i.employee_id,i.revision,e.name,i.state,m.login_url FROM invitations i JOIN employees e ON e.id=i.employee_id LEFT JOIN local_invitation_messages m ON m.employee_id=i.employee_id AND m.revision=i.revision WHERE e.active=1 ORDER BY i.employee_id DESC`).all()
+ res.json({data:rows.results})
+ })
+ router.post('/invitations/:id/capture',async(req,res)=>{
+ if(!import.meta.env.DEV || req.hostname!=='127.0.0.1')throw new AppError(404,'NOT_FOUND','Local sink unavailable')
+ const input=z.strictObject({revision:z.number().int().positive()}).safeParse(req.body)
+ if(!input.success)throw invalid()
+ const db=database(), id=req.params.id
+ const [updated]=await db.batch([
+ db.prepare(`UPDATE invitations SET state='local_capture',revision=revision+1 WHERE employee_id=? AND revision=? AND employee_id IN (SELECT id FROM employees WHERE active=1 AND email LIKE '%@example.invalid')`).bind(id,input.data.revision),
+ db.prepare("INSERT INTO local_invitation_messages(employee_id,revision,login_url) SELECT employee_id,revision,? FROM invitations WHERE employee_id=? AND changes()=1").bind(new URL('/login', 'http://127.0.0.1:'+new URL('http://'+req.get('host')).port).href,id),
+ db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'invitation.captured',? WHERE changes()=1").bind(res.locals.person.id,id)])
+ if(!updated.meta.changes)throw new AppError(409,'CONFLICT','Refresh the invitation before retrying')
+ res.sendStatus(201)
+ })
+ router.post('/tasks',async(req,res)=>{
+ const p=z.strictObject({employeeId:z.number().int().positive(),title:z.string().trim().min(1).max(160)}).safeParse(req.body);if(!p.success)throw invalid()
+ const r=await database().prepare('INSERT INTO onboarding_items(employee_id,title,created_by) SELECT id,?,? FROM employees WHERE id=? AND active=1').bind(p.data.title,res.locals.person.id,p.data.employeeId).run()
+ if(!r.meta.changes)throw invalid();res.sendStatus(201)
+ })
+ router.post('/tasks/:id/verify',async(req,res)=>{
+ const r=await database().prepare('UPDATE onboarding_items SET complete=1,completed_by=? WHERE id=? AND complete=0').bind(res.locals.person.id,req.params.id).run()
+ if(!r.meta.changes)throw invalid();res.json({success:true})
+ })
+ return router
+}

@@ -38,3 +38,17 @@ Baseline 79a5cb8 passed typecheck, lint, build and browser checks on develop. Im
 
 ## Step 4 accelerated MVP · partial checkpoint
 develop at c52f021; legitimate .gitignore change preserved. Two local migrations applied, seed rerun successfully. Admin and Employee account browser checks passed against local D1. Baseline 14 Vitest cases, typecheck, lint, build, UI regression and production fixture rejection verified. Known issues and remaining gates: see REQUIREMENTS_COVERAGE.md and SECURITY_REVIEW.md. Next resume with directory editing/deactivation, full scope checks and onboarding/outbox lifecycle before exposing additional workflow writes.
+
+## 13 December 2026 | Recovery on develop at 6808bea
+
+Migrations 0002-0007 recovered and onboarding tests passed. Applied 0008, verified concurrent local invitation capture/resend, new checklist, authenticated entry, location creation, audit and browser regressions. Current verified coverage 63/100. All 14 unit tests, lint, strict typecheck and build passed. Next: PTO journal and scoped Leadership review.
+
+## Step 4 local acceptance checkpoint | 13 December 2026
+
+Recovered develop at 6808bea. The Step 4 tag already points to that commit. The implementation is in the working tree. main and qa remain at 79a5cb8. Added 0008-0014 after verifying the interrupted 0002-0007 implementation. Local D1 now has 0000-0014. The local-only production database candidate is D1 with Drizzle and SQL migrations; production selection remains open.
+
+Changes span db/seed.sql, migrations, worker/modules, src/features, shared contracts, generated Worker bindings, local runtime configuration, scripts and docs/ui-review/phase-1-step-4. New workflows include invitation capture/resend, onboarding templates, authenticated login routing, location administration, organizational RM history, master archival, project timesheet policies, scoped Leadership review, immutable PTO journal entries through application transitions, document requirements, policy downloads, manager tasks and filtered report exports.
+
+Verification: npm run cf-typegen, typecheck, lint and build passed; 14 Vitest cases passed. Fresh schema, seed replay, SQLite backup/restore and integrity checks passed. Edge check-workflows passed against local Worker/D1/R2 with signed accounts; dev and production check-ui passed separately; both local-session smoke checks passed. Production rejected the signed loopback Admin identity. Full audit: four moderate development advisories; runtime audit: zero. See REQUIREMENTS_COVERAGE.md for the 80/100 evidence breakdown and QA_HANDOFF.md for independent checks.
+
+Next unfinished task: agree on document scanning and release ownership, then implement clean-scan attestation, reviewer verification, authorized download and recovery tests. In parallel, resolve PTO eligibility/carryover and mixed-manager weeks. Obtain approvals for live Access and a separate restricted QA environment before sharing with Ankita. No remote resource or Git mutation performed.

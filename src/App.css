@@ -52,3 +52,13 @@ h2 { font-size:1.02rem; font-weight:640; letter-spacing:-.02em; }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after {animation-duration:.01ms!important;transition-duration:.01ms!important;}}
 
 .tone-management {background:var(--muted-foreground)}
+
+.live-account {overflow-wrap:anywhere;}
+.live-account form {display:flex;flex-wrap:wrap;align-items:end;gap:.75rem;padding:.65rem 0;}
+.live-account label {display:inline-flex;flex-direction:column;gap:.25rem;font-size:.82rem;max-width:100%;}
+.live-account input,.live-account textarea,.live-account select {padding:.45rem .6rem;color:var(--foreground);background:var(--card);border:1px solid var(--input);border-radius:.4rem;max-width:100%;min-width:0;}
+.live-account button {padding:.4rem .65rem;border:1px solid var(--border);border-radius:.4rem;margin:.15rem;}
+.live-account h3 {font-weight:600;margin-block:.8rem .3rem;}
+.live-account fieldset {min-width:0;display:flex;flex-wrap:wrap;gap:.5rem;}
+.live-account fieldset input[type=number] {width:7rem;}
+.live-account article {padding:.6rem 0;}

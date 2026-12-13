@@ -1,0 +1,3 @@
+CREATE TABLE document_categories(id INTEGER PRIMARY KEY,name TEXT NOT NULL UNIQUE);
+CREATE TABLE employee_documents(id INTEGER PRIMARY KEY,owner INTEGER NOT NULL REFERENCES employees(id),category INTEGER NOT NULL REFERENCES document_categories(id),version INTEGER NOT NULL,object_key TEXT NOT NULL UNIQUE,bytes INTEGER NOT NULL CHECK(bytes BETWEEN 1 AND 1048576),status TEXT NOT NULL DEFAULT 'quarantined' CHECK(status IN ('quarantined','correction','pending_review','verified')),note TEXT,reviewer INTEGER REFERENCES employees(id),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(owner,category,version));
+CREATE TABLE document_reviewers(employee_id INTEGER PRIMARY KEY REFERENCES employees(id));
