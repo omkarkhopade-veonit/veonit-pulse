@@ -7,7 +7,7 @@ INSERT INTO projects(id,customerId,name) VALUES(1,1,'Sample Internal Project') O
 INSERT INTO assignments(id,employeeId,projectId,managerId,start) SELECT 1,2,1,1,'2026-12-01' WHERE NOT EXISTS(SELECT 1 FROM assignments WHERE id=1);
 
 -- Illustrative local schedule and grants only; no production policy is implied.
-INSERT INTO calendars VALUES(1,2026,'[1,2,3,4,5]'),(1,2027,'[1,2,3,4,5]'),(2,2027,'[1,2,3,4,5]') ON CONFLICT DO NOTHING;
+INSERT INTO calendars(customer_id,year,working_days) VALUES(1,2026,'[1,2,3,4,5]'),(1,2027,'[1,2,3,4,5]'),(2,2027,'[1,2,3,4,5]') ON CONFLICT DO NOTHING;
 INSERT INTO pto_grants VALUES(2,2026,8),(2,2027,8) ON CONFLICT DO NOTHING;
 
 INSERT INTO document_categories(id,name) VALUES(1,'Synthetic sample') ON CONFLICT DO NOTHING;

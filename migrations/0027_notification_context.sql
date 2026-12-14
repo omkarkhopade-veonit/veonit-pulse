@@ -1,0 +1,21 @@
+ALTER TABLE notifications ADD COLUMN module TEXT CHECK(module IN ('onboarding','documents','leave-requests','weekly-time'));
+ALTER TABLE notifications ADD COLUMN resource_id INTEGER;
+DROP TRIGGER notify_onboarding;
+CREATE TRIGGER notify_onboarding AFTER INSERT ON onboarding_items BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.employee_id,'A new onboarding requirement is available.','onboarding',NEW.id); END;
+DROP TRIGGER notify_document;
+CREATE TRIGGER notify_document AFTER UPDATE OF status ON employee_documents WHEN NEW.status='correction' BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.owner,'A document needs correction.','documents',NEW.id); END;
+DROP TRIGGER notify_leave_submission;
+CREATE TRIGGER notify_leave_submission AFTER INSERT ON leave_requests BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.manager_id,'A leave request needs review.','leave-requests',NEW.id); END;
+DROP TRIGGER notify_leave_decision;
+CREATE TRIGGER notify_leave_decision AFTER UPDATE OF state ON leave_requests WHEN NEW.state IN ('approved','rejected') BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.employee_id,'A leave decision is available.','leave-requests',NEW.id); END;
+DROP TRIGGER notify_time_new;
+CREATE TRIGGER notify_time_new AFTER INSERT ON timesheets WHEN NEW.state='submitted' BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.manager_id,'A weekly timesheet needs review.','weekly-time',NEW.id); END;
+DROP TRIGGER notify_time_resubmit;
+CREATE TRIGGER notify_time_resubmit AFTER UPDATE OF state ON timesheets WHEN NEW.state='submitted' BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.manager_id,'A weekly timesheet needs review.','weekly-time',NEW.id); END;
+DROP TRIGGER notify_time_decision;
+CREATE TRIGGER notify_time_decision AFTER UPDATE OF state ON timesheets WHEN NEW.state IN ('approved','returned') BEGIN INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.employee_id,'A timesheet decision is available.','weekly-time',NEW.id); END;
+DROP TRIGGER notify_required_document;
+CREATE TRIGGER notify_required_document AFTER INSERT ON required_documents BEGIN
+ INSERT INTO notifications(recipient,message,module,resource_id) VALUES(NEW.employee_id,'A document has been requested.','documents',NEW.category);
+ INSERT INTO audit_events(actor_id,event,subject_id) VALUES(NEW.author,'document.requested',NEW.employee_id);
+END;

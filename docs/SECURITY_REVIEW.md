@@ -15,3 +15,5 @@ A trusted future adapter would write a result to the private database. The scann
 The current full audit identifies GHSA-67mh-4wv8-2f99 in esbuild <=0.24.2, through drizzle-kit -> @esbuild-kit/esm-loader -> @esbuild-kit/core-utils -> esbuild. npm counts four moderate affected packages. Its suggested downgrade to drizzle-kit 0.18.1 is breaking. Avoid the affected esbuild development server.
 
 The Step 5 document fixture also replaces its own R2 bytes, expects download denial, restores the original bytes, then checks download recovery and review audit history. The runtime-only dependency audit found zero vulnerabilities.
+
+The 14 December local audit workflow carries request IDs and resource references for employee edits, organization maintenance and upload recovery. Older events and other event producers can lack correlation IDs. The issuer key set is cached per issuer and every protected request rechecks the active employee and internal grants. Disposable Miniflare testing confirmed immediate denial after deactivation or last-grant removal, including when a signed local token asserts an Admin role.

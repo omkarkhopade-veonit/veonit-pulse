@@ -1,14 +1,18 @@
+import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
 import {AppError} from '../middleware/errors.ts'
 const invalid=()=>new AppError(400,'VALIDATION_FAILED','Record changed or invalid input')
 export function onboarding(database:()=>D1Database){
  const router=Router()
+ router.use('/checklist',recordQueue(database,`SELECT i.id,e.name employee,i.title,i.complete,i.submitted_at,i.correction,i.completed_at,
+ e.name||' '||e.number||' '||i.title||' '||CASE i.complete WHEN 1 THEN 'complete' ELSE CASE WHEN i.submitted_at IS NULL THEN 'outstanding' ELSE 'awaiting review' END END name,printf('%012d',i.id) queue_date
+ FROM onboarding_items i JOIN employees e ON e.id=i.employee_id WHERE i.employee_id=?1 OR EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='admin')`))
  router.get('/',async(_req,res)=>{
  const db=database(),actor=res.locals.person.id
  const [contact,tasks,inbox]=await db.batch([db.prepare('SELECT phone,revision FROM employee_contacts WHERE employee_id=?').bind(actor),
  db.prepare('SELECT i.*,e.name FROM onboarding_items i JOIN employees e ON e.id=i.employee_id WHERE i.employee_id=? OR ?=1 ORDER BY i.complete,i.id DESC').bind(actor,Number(res.locals.admin)),
- db.prepare('SELECT id,message,created_at,read_at FROM notifications WHERE recipient=? ORDER BY id DESC').bind(actor)])
+ db.prepare('SELECT id,message,module,resource_id,created_at,read_at FROM notifications WHERE recipient=? ORDER BY id DESC').bind(actor)])
  res.json({contact:contact.results[0]??null,tasks:tasks.results,inbox:inbox.results})
  })
  router.put('/contact',async(req,res)=>{
@@ -19,6 +23,13 @@ export function onboarding(database:()=>D1Database){
  if(!r.meta.changes)throw invalid();res.json({success:true})
  })
  router.post('/notifications/:id/read',async(req,res)=>{const r=await database().prepare('UPDATE notifications SET read_at=coalesce(read_at,CURRENT_TIMESTAMP) WHERE id=? AND recipient=?').bind(req.params.id,res.locals.person.id).run();if(!r.meta.changes)throw new AppError(404,'NOT_FOUND','Notification unavailable');res.json({success:true})})
+ router.post('/tasks/:id/submit',async(req,res)=>{
+   const db=database(),actor=res.locals.person.id
+   const [change]=await db.batch([db.prepare('UPDATE onboarding_items SET submitted_at=CURRENT_TIMESTAMP,correction=NULL WHERE id=? AND employee_id=? AND complete=0 AND submitted_at IS NULL').bind(req.params.id,actor),
+     db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'onboarding.submitted',? WHERE changes()=1").bind(actor,actor)])
+   if(!change.meta.changes)throw new AppError(409,'CONFLICT','Checklist item unavailable for submission')
+   res.json({success:true})
+ })
  router.use((_req,res,next)=>res.locals.admin?next():next(new AppError(403,'FORBIDDEN','Access denied')))
  router.get('/templates',async(_req,res)=>{
  res.json({data:(await database().prepare('SELECT id,title,active FROM onboarding_templates ORDER BY title').all()).results})
@@ -56,8 +67,18 @@ export function onboarding(database:()=>D1Database){
  const r=await database().prepare('INSERT INTO onboarding_items(employee_id,title,created_by) SELECT id,?,? FROM employees WHERE id=? AND active=1').bind(p.data.title,res.locals.person.id,p.data.employeeId).run()
  if(!r.meta.changes)throw invalid();res.sendStatus(201)
  })
+ router.post('/tasks/:id/return',async(req,res)=>{
+   const input=z.strictObject({reason:z.string().trim().min(1).max(300)}).safeParse(req.body)
+   if(!input.success)throw invalid()
+   const db=database(),actor=res.locals.person.id
+   const [change]=await db.batch([db.prepare('UPDATE onboarding_items SET submitted_at=NULL,correction=? WHERE id=? AND submitted_at IS NOT NULL AND complete=0 AND employee_id<>?').bind(input.data.reason,req.params.id,actor),
+     db.prepare("INSERT INTO workflow_history(employee_id,actor,module,record_id,action) SELECT employee_id,?,'onboarding',id,'Checklist correction requested' FROM onboarding_items WHERE id=? AND changes()=1").bind(actor,req.params.id),
+     db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'onboarding.returned',employee_id FROM onboarding_items WHERE id=? AND changes()=1").bind(actor,req.params.id)])
+   if(!change.meta.changes)throw invalid()
+   res.json({success:true})
+ })
  router.post('/tasks/:id/verify',async(req,res)=>{
- const r=await database().prepare('UPDATE onboarding_items SET complete=1,completed_by=? WHERE id=? AND complete=0').bind(res.locals.person.id,req.params.id).run()
+ const r=await database().prepare('UPDATE onboarding_items SET complete=1,completed_by=? WHERE id=? AND complete=0 AND employee_id<>?').bind(res.locals.person.id,req.params.id,res.locals.person.id).run()
  if(!r.meta.changes)throw invalid();res.json({success:true})
  })
  return router

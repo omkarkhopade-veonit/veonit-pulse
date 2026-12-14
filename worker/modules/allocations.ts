@@ -1,3 +1,4 @@
+import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
 import {AppError} from '../middleware/errors.ts'
@@ -9,6 +10,8 @@ const history=`SELECT a.id,e.number,e.name AS employee,p.name AS project,c.name 
 function rejected(){return new AppError(400,'VALIDATION_FAILED','Check the dates, employee, project and active internal manager. Relieve any existing assignment first.')}
 export function operations(database:()=>D1Database){
  const router=Router()
+ router.use('/assignments',recordQueue(database,`SELECT h.*,h.start queue_date,h.employee||' '||h.number||' '||h.project||' '||h.customer||' '||h.manager name
+ FROM (${history} WHERE a.employeeId=?1 OR EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='admin')) h`))
  router.get('/reporting-history',async(_req,res)=>{
  const rows=await database().prepare(`SELECT h.employee_id,h.revision,e.name AS employee,m.name AS manager,h.effective_from,h.effective_to
  FROM reporting_history h JOIN employees e ON e.id=h.employee_id JOIN employees m ON m.id=h.manager_id WHERE h.employee_id=? OR ?=1 ORDER BY h.employee_id,h.revision DESC`).bind(res.locals.person.id,Number(res.locals.admin)).all()

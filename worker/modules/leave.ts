@@ -1,3 +1,4 @@
+import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
 import {AppError} from '../middleware/errors.ts'
@@ -10,18 +11,21 @@ export function leave(database:()=>D1Database){
  SELECT 1 FROM leadership_leave_scope s JOIN role_grants g ON g.employeeId=s.leader AND g.role='leadership'
  JOIN employees subject ON subject.departmentId=s.department WHERE s.leader=?1 AND subject.id=leave_requests.employee_id))`
 
+ router.use('/history',recordQueue(database,"SELECT id,start,end,kind,days,state,decision_note,start queue_date,kind||' '||state name FROM leave_requests WHERE employee_id=?1"))
+ router.use('/review',recordQueue(database,`SELECT leave_requests.*,e.name,start queue_date FROM leave_requests JOIN employees e ON e.id=leave_requests.employee_id WHERE state='pending' AND ${canReview}`))
  router.get('/',async(req,res)=>{
  const id=res.locals.person.id,year=Number(req.query.year??new Date().getUTCFullYear())
  if(!Number.isInteger(year)||year<1900||year>9999)throw invalid('Invalid calendar year')
- const [grants,mine,queue,holidays,journal]=await database().batch<Record<string,unknown>>([
+ const [grants,mine,queue,holidays,journal,adjustments]=await database().batch<Record<string,unknown>>([
  database().prepare('SELECT days FROM pto_grants WHERE employee_id=? AND year=?').bind(id,year),
  database().prepare('SELECT * FROM leave_requests WHERE employee_id=? AND substr(start,1,4)=? ORDER BY id DESC').bind(id,String(year)),
  database().prepare(`SELECT leave_requests.*,e.name FROM leave_requests JOIN employees e ON e.id=leave_requests.employee_id WHERE state='pending' AND ${canReview}`).bind(id),
  database().prepare('SELECT h.day,h.name FROM holidays h WHERE h.year=? AND EXISTS(SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId WHERE a.employeeId=? AND p.customerId=h.customer_id AND h.day BETWEEN a.start AND coalesce(a.end,h.day)) ORDER BY h.day').bind(year,id),
- database().prepare("SELECT j.request_id,j.state,j.reserved_delta,j.used_delta FROM leave_journal j JOIN leave_requests l ON l.id=j.request_id WHERE l.employee_id=? AND substr(l.start,1,4)=? ORDER BY j.id DESC").bind(id,String(year))])
+ database().prepare("SELECT j.request_id,j.state,j.reserved_delta,j.used_delta FROM leave_journal j JOIN leave_requests l ON l.id=j.request_id WHERE l.employee_id=? AND substr(l.start,1,4)=? ORDER BY j.id DESC").bind(id,String(year)),
+ database().prepare('SELECT previous_days,days,reason,created_at FROM pto_adjustments WHERE employee_id=? AND year=? ORDER BY id DESC').bind(id,year)])
  const total=(state:string)=>mine.results.reduce((n,x)=>n+(x.kind==='pto'&&x.state===state?Number(x.days):0),0)
  const entitlement=Number(grants.results[0]?.days??0),pending=total('pending'),used=total('approved')
- res.json({journal:journal.results,year,entitlement,pending,used,available:entitlement-pending-used,mine:mine.results,review:queue.results,holidays:holidays.results})
+ res.json({adjustments:adjustments.results,journal:journal.results,year,entitlement,pending,used,available:entitlement-pending-used,mine:mine.results,review:queue.results,holidays:holidays.results})
  })
  router.post('/',async(req,res)=>{
  const parsed=request.safeParse(req.body);if(!parsed.success)throw invalid('Choose a valid date range within a configured leave year.')
@@ -46,14 +50,50 @@ export function leave(database:()=>D1Database){
  const result=await database().prepare("UPDATE leave_requests SET state=?2,decision_note=?3,actor_id=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?4 AND state='pending' AND "+scope).bind(actor,x.state,x.note,req.params.id).run()
  if(!result.meta.changes)throw new AppError(404,'NOT_FOUND','Pending request unavailable');res.json({success:true})
  })
+ router.get('/calendars',async(req,res)=>{
+   if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
+   const year=z.coerce.number().int().min(1900).max(9999).safeParse(req.query.year)
+   if(!year.success)throw invalid('Select a calendar year')
+   const rows=await database().prepare('SELECT c.customer_id,e.name,c.working_days,c.revision FROM calendars c JOIN customers e ON e.id=c.customer_id WHERE c.year=? ORDER BY e.name').bind(year.data).all()
+   const history=await database().prepare(`SELECT c.name,h.revision,h.working_days,h.recorded_at,e.name actor FROM calendar_history h
+   JOIN customers c ON c.id=h.customer_id LEFT JOIN employees e ON e.id=h.actor WHERE h.year=? ORDER BY c.name,h.revision DESC`).bind(year.data).all()
+   res.json({rows:rows.results,history:history.results})
+ })
+ router.patch('/calendar',async(req,res)=>{
+   if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
+   const parsed=z.strictObject({year:z.number().int().min(1900).max(9999),customerId:z.number().int().positive(),revision:z.number().int().positive(),
+     workingDays:z.array(z.number().int().min(0).max(6)).min(1).max(7)}).safeParse(req.body)
+   if(!parsed.success||new Set(parsed.data.workingDays).size!==parsed.data.workingDays.length)throw invalid('Choose unique working weekdays')
+   const v=parsed.data,db=database(),actor=res.locals.person.id
+   const [change]=await db.batch([db.prepare('UPDATE calendars SET working_days=?,revised_by=?,revision=revision+1 WHERE customer_id=? AND year=? AND revision=?')
+     .bind(JSON.stringify(v.workingDays),actor,v.customerId,v.year,v.revision),
+     db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'calendar.updated',? WHERE changes()=1").bind(actor,actor)])
+   if(!change.meta.changes)throw new AppError(409,'CONFLICT','Calendar changed. Reload before saving.')
+   res.json({success:true})
+ })
  router.post('/calendar',async(req,res)=>{
  if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
  const parsed=z.strictObject({customerId:z.number().int().positive(),year:z.number().int().min(1900).max(9999),workingDays:z.array(z.number().int().min(0).max(6)).min(1).max(7)}).safeParse(req.body)
  if(!parsed.success||new Set(parsed.data.workingDays).size!==parsed.data.workingDays.length)throw invalid('Invalid calendar or duplicate weekday')
  const v=parsed.data
- const result=await database().prepare('INSERT INTO calendars(customer_id,year,working_days) SELECT id,?,? FROM customers WHERE id=? ON CONFLICT DO NOTHING').bind(v.year,JSON.stringify(v.workingDays),v.customerId).run()
+ const result=await database().prepare('INSERT INTO calendars(customer_id,year,working_days,revised_by) SELECT id,?,?,? FROM customers WHERE id=? ON CONFLICT DO NOTHING').bind(v.year,JSON.stringify(v.workingDays),res.locals.person.id,v.customerId).run()
  if(!result.meta.changes)throw invalid('Customer unavailable or calendar exists')
  res.sendStatus(201)
+ })
+ router.post('/adjustment',async(req,res)=>{
+   if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
+   const parsed=z.strictObject({employeeId:z.number().int().positive(),year:z.number().int().min(1900).max(9999),
+     previousDays:z.number().int().nonnegative(),days:z.number().int().min(0).max(366),reason:z.string().trim().min(1).max(300)}).safeParse(req.body)
+   if(!parsed.success||parsed.data.previousDays===parsed.data.days)throw invalid('Enter the current grant, revised grant and reason')
+   const v=parsed.data
+   try{
+     await database().prepare('INSERT INTO pto_adjustments(employee_id,year,previous_days,days,reason,actor) VALUES(?,?,?,?,?,?)')
+     .bind(v.employeeId,v.year,v.previousDays,v.days,v.reason,res.locals.person.id).run()
+   }catch(error){
+     if(error instanceof Error&&/grant changed|constraint/i.test(error.message))throw new AppError(409,'CONFLICT','Check the current grant and days already reserved or consumed')
+     throw error
+   }
+   res.sendStatus(201)
  })
  router.post('/grant',async(req,res)=>{
  if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')

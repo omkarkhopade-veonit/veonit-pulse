@@ -1,14 +1,13 @@
 # Run the persisted local checkpoint
 From the repository root in PowerShell, use Node 24, npm and Microsoft Edge:
 ```powershell
-npm.cmd ci
 npm.cmd run cf-typegen
 npm.cmd run db:migrate
 npm.cmd run db:seed
 node scripts/local-session.mjs init
 npm.cmd run dev -- --host 127.0.0.1 --port 5276
 ```
-Initialize the key once. The initializer refuses to overwrite existing .dev.vars; preserve all existing settings. In another terminal:
+Use npm.cmd ci only for a fresh checkout without dependencies. Initialize the key once. The initializer refuses to overwrite existing .dev.vars; preserve all existing settings. In another terminal:
 ```powershell
 node scripts/local-session.mjs admin http://127.0.0.1:5276
 node scripts/local-session.mjs employee http://127.0.0.1:5276
@@ -57,3 +56,29 @@ npm.cmd audit --omit=dev
 ```
 
 Step 5 requires migration 0015. Run python scripts/check-document-scans.py for disposable scan-result checks. Against a seeded loopback instance, run node scripts/check-document-release.mjs http://127.0.0.1:5276. It creates a uniquely named synthetic category and submits a fixture result scoped to the newly uploaded bytes.
+
+## Windows verification
+
+Use Node 24 and the existing dependencies. In the repository, inspect the loopback listener before starting Vite:
+
+~~~powershell
+Get-NetTCPConnection -State Listen -LocalPort 5276 -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,OwningProcess
+npm.cmd run db:migrate
+npm.cmd run db:seed
+$env:VITE_PULSE_PREVIEW='1'
+npm.cmd run dev -- --host 127.0.0.1 --port 5276 --strictPort
+~~~
+
+Reuse a healthy Pulse server on this port. Run the fixture initializer only when .dev.vars is absent. Stop a manually started server with Ctrl+C in its original console. If Vite reports a lock, inspect the PID it prints and its command line. A locked native dependency during npm ci usually requires closing the owning project's dev or preview server before retrying. Keep unrelated processes and the local database intact.
+
+The Windows test runner reuses a listening Pulse server and otherwise launches its own hidden server. Its finally block stops the process tree it launched.
+
+~~~powershell
+python scripts/check-migrations.py
+python scripts/check-upload-recovery.py
+python scripts/check-local-restore.py
+python scripts/check-document-scans.py
+powershell -File scripts/check-local.ps1
+npm.cmd run build
+powershell -File scripts/check-local.ps1 -Production
+~~~

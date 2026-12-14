@@ -20,3 +20,22 @@ The committed assessment at 6808bea was 17/100. The recovered worktree and conti
 ## Step 5 interim reassessment
 
 D01 earns one additional point for exercised clean-fixture review and private release on local D1/R2 (scripts/check-document-release.mjs). D01 is now 6/8. All other rows retain their original scores and weights. Overall 81/100, previously 80/100. No point awarded for a live scanner. Production gates remain 0/5. The matrix combines local and externally dependent criteria without individual weights for all outstanding items, so a local-only percentage cannot be derived from these weights alone.
+
+## Final continuation assessment, 14 December 2026
+
+The original weights below sum to 100. The local ceiling is an engineering allocation within each original row. It keeps incomplete local points in the denominator. Eight points require external enablement or an HR decision: live OTP (1), invitation delivery (1), delegated approval authority (1), operational scanner and retention (1), PTO eligibility and year-end policy (2), time exceptions and deadlines (1), and independent restricted QA (1). Managed recovery and production engine selection remain separate release gates under the original foundation row, which already earned all eight local points.
+
+| Module | Original weight | Local ceiling | Verified | Evidence and residual work |
+|---|---:|---:|---:|---|
+| Foundation | 8 | 8 | 8 | Additive migrations, integrity checks, repeatable seed and disposable restore |
+| Access | 12 | 11 | 10 | Signed logout, invalid signature, active-account and grant revalidation, role and owner denials. Grant administration remains open |
+| Employees and onboarding | 14 | 13 | 13 | Persisted employment and organization edits, stale-write denial, scoped record context, archive controls. Provider delivery remains external |
+| Customers, projects and RMs | 12 | 11 | 11 | Dependency-aware maintenance, searchable allocation history, organizational RM history and authorized routing-exception monitoring. Scheduled RM policy and delegation remain open |
+| Private documents | 8 | 7 | 7 | Version-bound release, recover-to-quarantine, checksum enforcement, missing object, failed write, retry, metadata rollback, restored private download |
+| Leave | 14 | 12 | 12 | Atomic reservations and decisions, entitlement adjustment conflicts, calendar edits, immutable leave dates. Company entitlement rules remain open |
+| Timesheets | 12 | 11 | 11 | Decision timeline, one winner in concurrent approval, whole-week routing guard and effective-dated target snapshot |
+| Workspaces | 10 | 10 | 10 | Database-backed KPI, allocation, manager, holiday and publication views. Migration 0028 records owner/actor-scoped workflow events. Signed checks exercised checklist assignment, submission, correction, resubmission, completion and unrelated-account denial |
+| Reports and audit | 5 | 5 | 4 | Authorized filtered entry detail and CSV, aggregate reconciliation, paginated audit. Broader event correlation and final reporting catalog remain open |
+| QA and release | 5 | 4 | 4 | Local signed Edge, Worker/D1/R2, six-width and preview tests. Independent QA remains external |
+
+**Overall 90/100, up from 81/100. Estimated weighted local coverage 90/92 (97.8%). Production release gates approved: 0/5.** This is a weighted evidence assessment, not a percentage of screens, tests or production readiness. A local ceiling does not imply that every subcase in an awarded row has independent QA sign-off. The two unearned local points are grant administration and broader audit/report coverage. Historical task events before migration 0028 are not reconstructed. Time-derived overdue indicators use effective assignments and saved submissions. They do not prove that a user viewed a task.

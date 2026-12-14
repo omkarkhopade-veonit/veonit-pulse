@@ -12,3 +12,53 @@ Use docs/LOCAL_MVP.md for loopback setup. Run scripts/check-workflows.mjs only o
 Restricted QA deployment needs a separate identity policy, private storage, isolated data, approved hostname and release authorization. The local evidence covers development only.
 
 Step 5 local checkpoint is uncommitted on develop, based on 123228c, migration 0015. QA can exercise the fixture release cases in QA_TEST_CASES.md. Record the role, browser, viewport, synthetic record ID, steps, expected/actual result and request correlation ID. Exclude cookies, JWTs and document bytes from defect reports.
+
+## Local candidate for Ankita, 14 December 2026
+
+Application 1.0.0, working tree based on develop commit 63f1403. The local WIP tag identifies the earlier 81-point checkpoint. Apply migrations through 0028 with the instructions in LOCAL_MVP.md. The fixture launcher uses the existing private loopback key. All test records and uploaded bytes must be synthetic.
+
+| Launcher identity | Scenario | Expected |
+|---|---|---|
+| admin | Create an employee, set designation, edit location, inspect reporting exceptions, archive an unused master | Edits persist. Stale writes fail. Active dependencies block archival |
+| employee | Submit a checklist item, upload a synthetic PDF, submit leave and weekly work | Submitted checklist leaves Pending Tasks. Returned work reappears with its reason. Private uploads stay in quarantine |
+| admin (also assigned synthetic RM and designated reviewer) | Return and approve assigned work, request corrections, inspect unfinished uploads | Separate role and record-scope checks apply. Duplicate decisions cannot consume PTO or release files twice |
+| alternate | Open the RM queue outside the assigned reporting relationship | Other managers' submissions and unrelated employee records are inaccessible |
+| leadership | Review leave in the seeded department and attempt a timesheet decision | Scoped leave permitted; timesheet decision denied |
+
+From a second PowerShell console, run one identity per browser session:
+
+~~~powershell
+node scripts/local-session.mjs admin http://127.0.0.1:5276
+node scripts/local-session.mjs employee http://127.0.0.1:5276
+node scripts/local-session.mjs alternate http://127.0.0.1:5276
+node scripts/local-session.mjs leadership http://127.0.0.1:5276
+~~~
+
+Use QA_TEST_CASES.md for failure and replay cases. The integration suite creates uniquely named fixtures and preserves previous records. For document recovery use scripts/check-document-release.mjs, which submits clean evidence only for its own synthetic bytes and job. For defect reports include role, screen, expected/actual result, timestamp, request ID and a synthetic record reference. Exclude JWTs, invitation secrets and private contents. Review the screenshots under docs/ui-review/phase-1-step-5.
+
+Employee record context shows the latest 30 records per history section. The paginated workflow timeline covers events recorded from migration 0028 onward. Earlier audit activity remains available separately. Correlation IDs are present for selected event producers. Existing calendar revisions predating the history migration retain their observed state with unknown author/time. Historical notifications without a source ID retain their message. Review grant-management authority, historical task retention and report definitions before further credit. Live OTP, scanner operations, invitation transport, production data selection/recovery and restricted QA are unverified. Remote QA requires a separate hostname, corporate access policy, private bindings, isolated fixtures, recovery rehearsal and release authorization.
+
+## Manual review of the local checkpoint
+
+~~~powershell
+git branch --show-current
+git status
+git remote -v
+git diff --stat
+git diff --check
+git add .
+git diff --cached --stat
+git diff --cached --name-only
+git diff --cached --check
+~~~
+
+Inspect every staged path. Exclude .dev.vars, confidential PDFs, local D1/R2 data, build output and test caches. For an accepted intermediate checkpoint use:
+
+~~~powershell
+git commit -m "wip: verify local HR workflows, private upload recovery and QA handoff"
+git push origin develop
+~~~
+
+Reserve the completion tag for milestone acceptance.
+
+Final verification passed on 14 December 2026. Both themes and six viewport widths were exercised in the signed workspaces. The mobile employee dialog passed viewport containment and keyboard focus-return checks. The populated local D1 SQLite backup was restored independently, with matching counts across nine operational tables, clean integrity and clean foreign keys. These checks cover the local candidate. Independent review and remote release remain open.

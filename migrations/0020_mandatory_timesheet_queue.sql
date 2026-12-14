@@ -1,0 +1,4 @@
+-- Previous completed Monday-Friday workweek, using the same UTC dates as timesheet routing.
+CREATE VIEW outstanding_required_weeks AS
+ SELECT e.id employee_id,date('now','-6 days','weekday 1','-7 days') week FROM employees e
+ WHERE e.active=1 AND EXISTS(  SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId JOIN customers c ON c.id=p.customerId WHERE a.employeeId=e.id AND (c.internal=1 OR 1=(SELECT mandatory FROM project_timesheet_policy rule WHERE rule.project_id=p.id AND rule.effective_from<=min(coalesce(a.end,'9999-12-31'),date('now','-6 days','weekday 1','-3 days')) ORDER BY rule.effective_from DESC LIMIT 1)) AND a.start<=date('now','-6 days','weekday 1','-3 days') AND coalesce(a.end,'9999-12-31')>=date('now','-6 days','weekday 1','-7 days'))  AND NOT EXISTS(SELECT 1 FROM timesheets t WHERE t.employee_id=e.id AND t.week=date('now','-6 days','weekday 1','-7 days') AND t.state IN ('submitted','approved','returned'));

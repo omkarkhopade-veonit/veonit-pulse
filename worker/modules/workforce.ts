@@ -16,6 +16,7 @@ import { employees,grants,departments } from '../db/schema.ts'
 type Bindings={DOCUMENTS:R2Bucket;DB:D1Database;PULSE_FIXTURE_KEY?:string;ACCESS_ISSUER?:string;ACCESS_AUDIENCE?:string}
 export function workforce(bindings:()=>Bindings){
  const router=Router()
+ let issuerKeys:{origin:string;keys:ReturnType<typeof createRemoteJWKSet>}|undefined
  router.use(async(req,res,next)=>{
  const env=bindings()
  if(!['GET','HEAD','OPTIONS'].includes(req.method) && (req.get('sec-fetch-site')==='cross-site' || (req.get('origin') && req.get('origin')!==req.protocol+'://'+req.get('host')))){
@@ -26,13 +27,15 @@ export function workforce(bindings:()=>Bindings){
  try{
  const fixture=req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith('pulse_fixture='))?.slice(14)
  if(import.meta.env.DEV && req.hostname==='127.0.0.1' && env.PULSE_FIXTURE_KEY?.length===64 && fixture){
+ res.locals.fixture=true
  const {payload}=await jwtVerify(fixture,new TextEncoder().encode(env.PULSE_FIXTURE_KEY),{issuer:'pulse-local-fixture',audience:'loopback',algorithms:['HS256'],requiredClaims:['exp']})
  email=z.enum(['admin@example.invalid','employee@example.invalid','leadership@example.invalid','alternate@example.invalid']).parse(payload.email)
  }else{
  if(!token||!env.ACCESS_ISSUER||!env.ACCESS_AUDIENCE)throw Error()
  const issuer=new URL(env.ACCESS_ISSUER)
  if(issuer.protocol!=='https:' || !issuer.hostname.endsWith('.cloudflareaccess.com') || issuer.origin!==env.ACCESS_ISSUER)throw Error()
- const keys=createRemoteJWKSet(new URL('/cdn-cgi/access/certs',issuer))
+ if(issuerKeys?.origin!==issuer.origin)issuerKeys={origin:issuer.origin,keys:createRemoteJWKSet(new URL('/cdn-cgi/access/certs',issuer))}
+ const keys=issuerKeys.keys
  const {payload}=await jwtVerify(token,keys,{issuer:issuer.origin,audience:env.ACCESS_AUDIENCE,algorithms:['RS256'],requiredClaims:['exp','iat','sub','email']})
  email=z.email().parse(payload.email).toLowerCase()
  if(!email.endsWith('@veonit.com'))throw Error()
@@ -41,9 +44,15 @@ export function workforce(bindings:()=>Bindings){
  const db=drizzle(env.DB)
  const person=await db.select().from(employees).where(and(eq(employees.email,email),eq(employees.active,true))).get()
  if(!person){res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId});return}
+ const roles=await db.select({role:grants.role}).from(grants).where(eq(grants.employeeId,person.id)).all()
+ if(!roles.length){res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId});return}
  res.locals.person=person
- res.locals.admin=Boolean(await db.select().from(grants).where(and(eq(grants.employeeId,person.id),eq(grants.role,'admin'))).get())
+ res.locals.admin=roles.some(grant=>grant.role==='admin')
  next()
+ })
+ router.post('/logout',(_req,res)=>{
+   res.clearCookie('pulse_fixture',{path:'/',httpOnly:true,sameSite:'strict'})
+   res.set('Cache-Control','no-store').json({redirect:res.locals.fixture?'/login':'/cdn-cgi/access/logout'})
  })
  router.get('/session',(_req,res)=>res.json({authenticated:true}))
  router.use('/publications',publications(()=>bindings().DB))

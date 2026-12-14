@@ -1,6 +1,7 @@
+import {RecordQueue} from './record-queue'
 import {useState,useEffect} from 'react'
-type Item={id:number;name:string;title:string;complete:number}
-type Notice={id:number;message:string;read_at:string|null}
+type Item={id:number;name:string;title:string;complete:number;submitted_at:string|null;correction:string|null;completed_at:string|null}
+type Notice={module:'onboarding'|'documents'|'leave-requests'|'weekly-time'|null;resource_id:number|null;id:number;message:string;read_at:string|null}
 export function Onboarding({admin}:{admin:boolean}){
  const [items,setItems]=useState<Item[]>([]),[inbox,setInbox]=useState<Notice[]>([]),[phone,setPhone]=useState(''),[rev,setRev]=useState(0),[stamp,refresh]=useState(0),[msg,message]=useState('')
  const [templates,setTemplates]=useState<{id:number;title:string;active:number}[]>([])
@@ -15,6 +16,12 @@ export function Onboarding({admin}:{admin:boolean}){
  {admin&&<form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/tasks','POST',{title:f.get('title'),employeeId:Number(f.get('employeeId'))})}}><label>Checklist employee ID<input type="number" name="employeeId" required/></label><label>Checklist requirement<input name="title" required/></label><button>Assign requirement</button></form>}
  {!admin&&items.length>0&&<p>Checklist progress: {items.filter(i=>i.complete).length} of {items.length} complete</p>}
  {admin&&import.meta.env.DEV&&<details><summary>Local invitation outbox</summary>{invitations.map(i=><p key={i.employee_id}>{i.name} ({i.state}) {i.login_url} <button onClick={()=>void save('/invitations/'+i.employee_id+'/capture','POST',{revision:i.revision})}>{i.login_url?'Resend to local sink':'Capture invitation locally'}</button></p>)}</details>}
- {items.map(i=><p key={i.id}>{i.name} · {i.title} · {i.complete?'Complete':'Outstanding'} {admin&&!i.complete&&<button onClick={()=>void save('/tasks/'+i.id+'/verify','POST',{})}>Confirm completion</button>}</p>)}
- <h3>Notifications</h3>{inbox.map(n=><p key={n.id}>{n.message} {n.read_at?'Read':<button onClick={()=>void save('/notifications/'+n.id+'/read','POST',{})}>Mark notification read</button>}</p>)}</section>
+ <RecordQueue<Item & {employee:string}> title="Onboarding checklist" revision={stamp} endpoint={api+'/checklist'} render={i=><article><strong>{i.employee} / {i.title}</strong>
+ <p>{i.complete?'Complete':i.submitted_at?'Awaiting review':'Outstanding'} {i.completed_at??i.submitted_at} {i.correction}</p>
+ {!admin&&!i.complete&&!i.submitted_at&&<button onClick={()=>void save('/tasks/'+i.id+'/submit','POST',{})}>Submit for checklist review</button>}
+ {admin&&!i.complete&&<button onClick={()=>void save('/tasks/'+i.id+'/verify','POST',{})}>Confirm completion</button>}
+ {admin&&!!i.submitted_at&&!i.complete&&<form onSubmit={e=>{e.preventDefault();void save('/tasks/'+i.id+'/return','POST',{reason:new FormData(e.currentTarget).get('reason')})}}>
+ <label>Checklist correction<input required maxLength={300} name="reason"/></label><button>Return checklist item</button></form>}
+ </article>}/>
+ <h3>Notifications</h3>{inbox.map(n=><p key={n.id}>{n.message} {n.module&&<a href={'#'+n.module}>Open {{onboarding:'checklist',documents:'documents','leave-requests':'leave requests','weekly-time':'weekly time'}[n.module]}</a>} {n.read_at?'Read':<button onClick={()=>void save('/notifications/'+n.id+'/read','POST',{})}>Mark notification read</button>}</p>)}</section>
 }
