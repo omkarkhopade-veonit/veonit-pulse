@@ -29,11 +29,12 @@ export function Directory(){
  }
  const [page,setPage]=useState(1),[sort,setSort]=useState('name'),[hasNext,setHasNext]=useState(false)
  const [completedQuery,setCompletedQuery]=useState(''),[listError,setListError]=useState(false)
- const queryKey=JSON.stringify([search,page,sort,revision])
+ const [filters,setFilters]=useState('')
+ const queryKey=JSON.stringify([search,page,sort,revision,filters])
  const listState=completedQuery!==queryKey?'Loading employees':listError?'Directory unavailable':''
  useEffect(()=>{
    const controller=new AbortController()
-   const params=new URLSearchParams({search,page:String(page),limit:'25',sort})
+   const params=new URLSearchParams(filters);params.set('search',search);params.set('page',String(page));params.set('limit','25');params.set('sort',sort)
    void fetch('/api/v1/workforce/employees?'+params,{signal:controller.signal}).then(async response=>{
      if(!response.ok)throw Error()
      const result=await response.json()
@@ -41,9 +42,15 @@ export function Directory(){
      setRows(result.data);setHasNext(result.hasNext);setCompletedQuery(queryKey);setListError(false)
    }).catch(()=>{if(!controller.signal.aborted){setCompletedQuery(queryKey);setListError(true)}})
    return ()=>controller.abort()
- },[search,page,sort,revision,queryKey])
+ },[search,page,sort,revision,queryKey,filters])
  return <section id="directory" className="panel mt-5"><h2>Employee directory</h2>
  <label>Search employees<input value={search} maxLength={100} onChange={e=>{filter(e.target.value);setPage(1)}}/></label>
+ <details><summary>Filter employees</summary><form onReset={()=>{setFilters('');setPage(1)}} onSubmit={e=>{e.preventDefault();const params=new URLSearchParams()
+ for(const [key,value] of new FormData(e.currentTarget))if(typeof value==='string'&&value)params.set(key,value)
+ setFilters(params.toString());setPage(1)}}>
+ {['department','location','customer','project'].map(k=><label key={k}>{k} reference ID<input type="number" name={k} min="1"/></label>)}
+ <label>Employment status<select name="status"><option value="">All statuses</option><option value="active">Active</option><option value="inactive">Inactive</option></select></label>
+ <button>Apply directory filters</button><button type="reset">Clear directory filters</button></form></details>
  <label>Sort employees by<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}><option value="name">Name</option><option value="number">Employee number</option></select></label>
  {search&&<button onClick={()=>{filter('');setPage(1)}}>Clear search</button>}
  {listState?<p role="status">{listState}</p>:<><table><caption className="sr-only">Employee directory results</caption><thead><tr>{['Name','Number','Status','Action'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.map(e=><tr key={e.id}><td>{e.name}</td><td>{e.number}</td><td>{e.active?'Active':'Inactive'}</td><td><button aria-label={'Edit '+e.name} onClick={()=>{setDirty(false);setEditError('');setContext(undefined);edit(e)}}>Edit</button></td></tr>)}</tbody></table>

@@ -62,3 +62,40 @@ git push origin develop
 Reserve the completion tag for milestone acceptance.
 
 Final verification passed on 14 December 2026. Both themes and six viewport widths were exercised in the signed workspaces. The mobile employee dialog passed viewport containment and keyboard focus-return checks. The populated local D1 SQLite backup was restored independently, with matching counts across nine operational tables, clean integrity and clean foreign keys. These checks cover the local candidate. Independent review and remote release remain open.
+
+## Final candidate for Ankita, 15 December 2026
+
+Version 1.0.0, uncommitted develop working tree based on 8fb2787, tag phase-1-step-5-wip-90. Migrations run through 0030. The startup procedure in LOCAL_MVP.md and four loopback identity commands above apply. Admin also holds the assigned RM role in the seed. Alternate is the unrelated RM. Local synthetic QA can begin. Formal Step 5 acceptance and all five production gates remain pending.
+
+Use the audit and report scenarios in QA_TEST_CASES.md. File a defect with severity, candidate commit or working-tree reference, role, page, browser/viewport, synthetic resource ID, UTC time/request ID, reproduction, expected result, actual result and a redacted screenshot if needed. Critical covers unauthorized disclosure, escalation or irreversible corruption. High covers a blocked core workflow or incorrect approval/balance. Medium covers recoverable workflow or accessibility failures. Low covers cosmetic issues.
+
+Final regression passed type generation, strict TypeScript, lint, production build, 16 Vitest tests, five scan-contract tests, three disposable upload-recovery tests, migration/seed/restore checks, all three loopback development scripts and the built-preview script. The working database was migrated in place. Smoke suites report scenario groups rather than individual assertion counts. Earlier runs caught a report-selector label defect and a TypeScript result type error. One timed unit run exceeded the existing timeout. Final reruns passed with unchanged timeout. Security review records four moderate development dependency findings. Independent accessibility review, real provider delivery/OTP, trusted production scanning, managed recovery and restricted QA deployment remain open.
+
+### Manual checkpoint after review
+
+Run the review and stage/inspect commands above. Check every staged path for fixture secrets, confidential source material and temporary storage. For this candidate the proposed commit is:
+
+~~~powershell
+git commit -m "feat: finalize local HR workflows, audit coverage and QA candidate"
+git push origin develop
+~~~
+
+Reserve the completion tag for explicit milestone acceptance. Verify that the tag is available locally and remotely before creation. If already present, stop and inspect its target.
+
+~~~powershell
+git tag --list phase-1-step-5
+git ls-remote --tags origin phase-1-step-5
+git tag -a phase-1-step-5 -m "Accepted Phase 1 Step 5 - Local MVP and QA Candidate Finalization"
+git push origin phase-1-step-5
+git status
+git branch -vv
+git remote -v
+git log --oneline -5
+git tag
+git ls-remote --tags origin phase-1-step-5
+git rev-parse "phase-1-step-5^{commit}"
+~~~
+
+## Step 5B route acceptance
+
+Use STEP_5B_QA.md for the current authenticated route inventory, launcher commands, screenshots, six-part demonstration, Jira items and release boundaries. Use /employee/profile in the signed Employee window. The previous /dev/preview navigation instructions apply only to illustrative data.

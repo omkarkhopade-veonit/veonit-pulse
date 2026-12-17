@@ -36,7 +36,7 @@ try{
  await anonymous.close()
  const a=await admin.newPage(),e=await employee.newPage()
  a.setDefaultTimeout(8000);e.setDefaultTimeout(8000)
- await a.goto(origin+'/account');await e.goto(origin+'/login');await e.getByRole('heading',{name:'Welcome, Sample Employee'}).waitFor()
+ await a.goto(origin+'/account');await e.goto(origin+'/account');await e.getByRole('heading',{name:'Welcome, Sample Employee'}).waitFor()
  const post=(ctx,path,data)=>ctx.request.post(base+path,{data})
  const get=async(ctx,path)=>(await ctx.request.get(base+path)).json()
  const status=async(request,wanted)=>{const r=await request;assert.equal(r.status(),wanted,await r.text())}
@@ -266,6 +266,37 @@ try{
  assert.equal(balance.adjustments.length,1)
  const timeline=(await get(employee,'/time')).history.filter(row=>row.week===week)
  assert(timeline.some(row=>row.state==='approved')&&timeline.some(row=>row.state==='returned'))
+ const mgmt='/administration/operational'
+ for(const [kind,expected] of [['adjustments',1],['leave',2]]){
+   const scope=kind==='leave'?'&from='+grantYear+'-01-01&to='+grantYear+'-12-31&state=approved':''
+   const result=await get(admin,mgmt+'?report='+kind+'&employee=2'+scope)
+   if(kind==='leave')assert.equal(result.summary.total,expected)
+   else assert(result.rows.some(row=>row.quantity===expected))
+ }
+ for(const kind of ['workforce','allocations','compliance','onboarding']){
+   const result=await get(admin,mgmt+'?report='+kind)
+   assert(Number.isInteger(result.summary.records))
+ }
+ const exportPath=mgmt+'/export.csv?report=leave&employee=2&from='+grantYear+'-01-01&to='+grantYear+'-12-31&state=approved'
+ await status(employee.request.get(base+exportPath),403)
+ const exported=await admin.request.get(base+exportPath)
+ assert.equal(exported.status(),200)
+ assert((await exported.text()).includes('"approved","2"'))
+ const traceExport=await get(admin,'/administration/audit?action=report.exported&requestId='+exported.headers()['x-request-id'])
+ assert.equal(traceExport.total,1);assert.equal(traceExport.rows[0].resource_ref,'report/operational-leave')
+ const leaveHistory=await get(admin,'/administration/audit?resourceType=leave&resourceId='+rid+'&sort=oldest')
+ assert.deepEqual(leaveHistory.rows.map(r=>r.event),['leave.applied','leave.approved'])
+ assert(leaveHistory.rows.every(r=>r.request_id&&r.metadata&&!r.metadata.includes(label)))
+ await status(employee.request.get(base+'/administration/audit?resourceType=leave&resourceId='+rid),403)
+ const ownPermissions=await get(employee,'/permissions')
+ assert.deepEqual(ownPermissions.roles.map(r=>r.role),['employee'])
+ assert.equal(ownPermissions.documentReviewer,false)
+ await status(employee.request.post(base+'/permissions',{data:{role:'admin'}}),403)
+ await status(admin.request.post(base+'/permissions',{data:{role:'admin'}}),404)
+ await a.getByText('Operational reports',{exact:true}).click()
+ await a.getByLabel('Operational report',{exact:true}).selectOption('leave')
+ await a.getByText('Export filtered report',{exact:true}).waitFor()
+ await a.getByText('Operational reports',{exact:true}).click()
  const audit1=await get(admin,'/administration/audit?page=1')
  const audit2=await get(admin,'/administration/audit?page=2')
  assert.equal(audit1.rows.length,10)

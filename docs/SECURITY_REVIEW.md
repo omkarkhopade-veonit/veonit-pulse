@@ -17,3 +17,11 @@ The current full audit identifies GHSA-67mh-4wv8-2f99 in esbuild <=0.24.2, throu
 The Step 5 document fixture also replaces its own R2 bytes, expects download denial, restores the original bytes, then checks download recovery and review audit history. The runtime-only dependency audit found zero vulnerabilities.
 
 The 14 December local audit workflow carries request IDs and resource references for employee edits, organization maintenance and upload recovery. Older events and other event producers can lack correlation IDs. The issuer key set is cached per issuer and every protected request rechecks the active employee and internal grants. Disposable Miniflare testing confirmed immediate denial after deactivation or last-grant removal, including when a signed local token asserts an Admin role.
+
+## Current grant and audit boundary
+
+Role assignments, Leadership leave department scopes and designated document reviewers are independent records. RM authority additionally requires an applicable reporting relationship. A signed session resolves active internal identity and grants on subsequent requests. Account shows only the holder's inventory, effective Leadership departments, reviewer designation and up to 50 recent grant events. Existing records have no grant expiry field. Grant history starts at migration 0030. Administrative grant mutation has no HTTP endpoint.
+
+Authenticated writes and their audit triggers share a D1 transaction. Database-side changes can have unknown actor and request. Scanner records expose job, version and outcome. Quarantine, approval and digest checks remain mandatory. Download and review of clean fixtures are limited to loopback development. Older events retain missing fields. Authorized exports record row counts and resource identifiers before data leaves the Worker.
+
+Full npm audit reports four moderate findings along drizzle-kit, @esbuild-kit/esm-loader, @esbuild-kit/core-utils and nested esbuild. Runtime audit reports zero. The registry proposes a breaking move to drizzle-kit 0.18.1. Keep local development bound to loopback and track a compatible tooling release.

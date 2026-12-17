@@ -51,7 +51,7 @@ it('retries a failed object write without creating a phantom document or a secon
  try{
    const db=await runtime.getD1Database('DB'),bucket=await runtime.getR2Bucket('DOCUMENTS')
    const {readdir}=await import('node:fs/promises')
-   const files=(await readdir('migrations')).filter(name=>/^(0000|0001|0006|0015|0016)_/.test(name)).sort()
+   const files=(await readdir('migrations')).filter(name=>/^(0000|0001|0006|0015|0016|0029)_/.test(name)).sort()
    for(const file of files){
      const sql=(await readFile('migrations/'+file,'utf8')).replaceAll('--> statement-breakpoint','').replace(/^\s*--[^\n]*/gm,'')
      for(const statement of sql.split(/(?=^CREATE )/m))if(statement.trim())await db.prepare(statement.trim()).run()

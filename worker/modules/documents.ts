@@ -1,3 +1,4 @@
+import {auditedWrite,auditedBatch} from './audited-write.ts'
 import {recordQueue} from './record-queue.ts'
 import {createHash} from 'node:crypto'
 import express,{Router} from 'express'
@@ -29,7 +30,7 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
    const missing:number[]=[]
    for(const row of records.results)if(!await bucket().head(row.object_key))missing.push(row.id)
    const pending=await db.prepare('SELECT count(*) total FROM document_uploads WHERE finalized=0').first<{total:number}>()
-   await db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) VALUES(?,'storage.checked',?)").bind(actor,actor).run()
+   await auditedWrite(db,res,'storage/documents',db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) VALUES(?,'storage.checked',?)").bind(actor,actor))
    res.json({untracked:unknown?.total??0,pending:pending?.total??0,missing,
     cursor:objects.truncated?objects.cursor:null,afterId:records.results.at(-1)?.id??input.data.afterId,moreRecords:records.results.length===20})
  })
@@ -49,7 +50,7 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
    if(!object||object.size!==intent.bytes||createHash('sha256').update(Buffer.from(await object.arrayBuffer())).digest('hex')!==intent.sha256)
      throw new AppError(409,'CONFLICT','Stored bytes unavailable or inconsistent. Ask the owner to retry the original file.')
    try{
-     const [result]=await db.batch([
+     const [result]=await auditedBatch(db,res,null,[
        db.prepare('UPDATE document_uploads SET finalized=1 WHERE rowid=? AND finalized=0').bind(id.data),
        db.prepare('INSERT INTO document_recoveries(document_id,recovered_by) SELECT id,? FROM employee_documents WHERE object_key=? AND changes()=1').bind(actor,intent.object_key),
        db.prepare("INSERT INTO audit_events(actor_id,event,subject_id,request_id,resource_ref) SELECT ?,'document.upload_recovered',?,?,? WHERE changes()=1").bind(actor,intent.owner,res.locals.requestId,'upload/'+id.data)
@@ -65,12 +66,12 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
  if(!res.locals.admin)throw unavailable()
  const v=z.strictObject({employeeId:z.number().int().positive(),category:z.number().int().positive()}).safeParse(req.body)
  if(!v.success)throw new AppError(400,'VALIDATION_FAILED','Invalid document request')
- const result=await database().prepare('INSERT INTO required_documents(employee_id,category,author) SELECT e.id,c.id,? FROM employees e JOIN document_categories c ON c.id=? WHERE e.id=? AND e.active=1 ON CONFLICT DO NOTHING').bind(res.locals.person.id,v.data.category,v.data.employeeId).run()
+ const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO required_documents(employee_id,category,author) SELECT e.id,c.id,? FROM employees e JOIN document_categories c ON c.id=? WHERE e.id=? AND e.active=1 ON CONFLICT DO NOTHING').bind(res.locals.person.id,v.data.category,v.data.employeeId))
  if(!result.meta.changes)throw new AppError(409,'CONFLICT','Request already exists or reference unavailable')
  res.sendStatus(201)
  })
  router.post('/category',async(req,res)=>{if(!res.locals.admin)throw unavailable();const name=z.string().trim().min(1).max(100).safeParse(req.body?.name);if(!name.success)throw new AppError(400,'VALIDATION_FAILED','Invalid category')
- const result=await database().prepare('INSERT INTO document_categories(name) VALUES(?) ON CONFLICT DO NOTHING').bind(name.data).run();if(!result.meta.changes)throw new AppError(400,'VALIDATION_FAILED','Category exists');res.sendStatus(201)})
+ const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO document_categories(name) VALUES(?) ON CONFLICT DO NOTHING').bind(name.data));if(!result.meta.changes)throw new AppError(400,'VALIDATION_FAILED','Category exists');res.sendStatus(201)})
  router.post('/upload/:category',express.raw({type:'application/pdf',limit:'1mb'}),async(req,res)=>{
  // Uploads stay local until scanning, retention and incident response have approved owners.
  if(!import.meta.env.DEV||req.hostname!=='127.0.0.1')throw unavailable()
@@ -80,9 +81,9 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
  const requestKey=z.uuid().safeParse(req.get('Idempotency-Key')??crypto.randomUUID())
  if(!requestKey.success)throw new AppError(400,'VALIDATION_FAILED','Invalid upload request key')
  const checksum=createHash('sha256').update(req.body).digest('hex')
- await db.prepare(`INSERT INTO document_uploads(owner,request_key,category,object_key,sha256,bytes,base_version)
+ await auditedWrite(db,res,null,db.prepare(`INSERT INTO document_uploads(owner,request_key,category,object_key,sha256,bytes,base_version)
  SELECT ?,?,?,?,?,?,coalesce(max(version),0) FROM employee_documents WHERE owner=? AND category=?
- ON CONFLICT(owner,request_key) DO NOTHING`).bind(owner,requestKey.data,category,crypto.randomUUID(),checksum,req.body.length,owner,category).run()
+ ON CONFLICT(owner,request_key) DO NOTHING`).bind(owner,requestKey.data,category,crypto.randomUUID(),checksum,req.body.length,owner,category))
  const upload=await db.prepare('SELECT object_key,sha256,category,finalized FROM document_uploads WHERE owner=? AND request_key=?')
  .bind(owner,requestKey.data).first<{object_key:string;sha256:string;category:number;finalized:number}>()
  if(!upload||upload.category!==category||upload.sha256!==checksum)throw new AppError(409,'CONFLICT','Upload key already used for a different file')
@@ -91,7 +92,7 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
  // metadata, scan job and audit together; an interrupted attempt remains retryable.
  await bucket().put(upload.object_key,req.body,{sha256:checksum})
  try{
-   const finalized=await db.prepare('UPDATE document_uploads SET finalized=1 WHERE owner=? AND request_key=? AND finalized=0').bind(owner,requestKey.data).run()
+   const finalized=await auditedWrite(db,res,null,db.prepare('UPDATE document_uploads SET finalized=1 WHERE owner=? AND request_key=? AND finalized=0').bind(owner,requestKey.data))
    if(!finalized.meta.changes){res.status(200).json({success:true,replayed:true});return}
  }catch(error){
    if(error instanceof Error&&error.message.includes('Upload version conflict'))throw new AppError(409,'CONFLICT','A newer version exists. Select the file again to start a new upload.')
@@ -102,18 +103,20 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
  router.post('/:id/correction',async(req,res)=>{
  const note=z.string().trim().min(1).max(400).safeParse(req.body?.note);if(!note.success)throw new AppError(400,'VALIDATION_FAILED','Correction instructions required')
  const actor=res.locals.person.id
- const result=await database().prepare("UPDATE employee_documents SET status='correction',note=?,reviewer=? WHERE id=? AND owner<>? AND status IN ('quarantined','pending_review') AND EXISTS(SELECT 1 FROM document_reviewers WHERE employee_id=?) AND version=(SELECT max(version) FROM employee_documents x WHERE x.owner=employee_documents.owner AND x.category=employee_documents.category)").bind(note.data,actor,req.params.id,actor,actor).run()
+ const result=await auditedWrite(database(),res,'document/'+req.params.id,database().prepare("UPDATE employee_documents SET status='correction',note=?,reviewer=? WHERE id=? AND owner<>? AND status IN ('quarantined','pending_review') AND EXISTS(SELECT 1 FROM document_reviewers WHERE employee_id=?) AND version=(SELECT max(version) FROM employee_documents x WHERE x.owner=employee_documents.owner AND x.category=employee_documents.category)").bind(note.data,actor,req.params.id,actor,actor))
  if(!result.meta.changes)throw unavailable();res.json({success:true})
  })
  router.post('/:id/release',async(req,res)=>{
+ if(!import.meta.env.DEV||req.hostname!=='127.0.0.1')throw unavailable()
  const actor=res.locals.person.id
- const result=await database().prepare(`UPDATE employee_documents SET status='verified',reviewer=?
+ const result=await auditedWrite(database(),res,'document/'+req.params.id,database().prepare(`UPDATE employee_documents SET status='verified',reviewer=?
  WHERE id IN (SELECT id FROM releasable_documents WHERE id=? AND owner<>? AND status='pending_review')
- AND EXISTS (SELECT 1 FROM document_reviewers WHERE employee_id=?)`).bind(actor,req.params.id,actor,actor).run()
+ AND EXISTS (SELECT 1 FROM document_reviewers WHERE employee_id=?)`).bind(actor,req.params.id,actor,actor))
  if(!result.meta.changes)throw unavailable()
  res.json({success:true})
  })
  router.get('/:id/download',async(req,res)=>{
+ if(!import.meta.env.DEV||req.hostname!=='127.0.0.1')throw unavailable()
  // Only an independent scanning/release process may admit a file to verified status.
  const actor=res.locals.person.id
  const file=await database().prepare("SELECT object_key,owner,sha256 FROM releasable_documents WHERE id=? AND reviewer<>owner AND status='verified' AND (owner=? OR EXISTS(SELECT 1 FROM document_reviewers WHERE employee_id=?))").bind(req.params.id,actor,actor).first<{object_key:string;owner:number;sha256:string}>()
@@ -121,10 +124,10 @@ export function documents(database:()=>D1Database,bucket:()=>R2Bucket){
  const object=await bucket().get(file.object_key);if(!object)throw unavailable()
  const bytes=Buffer.from(await object.arrayBuffer())
  if(createHash('sha256').update(bytes).digest('hex')!==file.sha256)throw unavailable()
- const access=await database().prepare(`INSERT INTO audit_events(actor_id,event,subject_id)
+ const access=await auditedWrite(database(),res,'document/'+req.params.id,database().prepare(`INSERT INTO audit_events(actor_id,event,subject_id)
  SELECT ?,'document.downloaded',owner FROM releasable_documents WHERE id=? AND sha256=?
  AND status='verified' AND reviewer<>owner AND (owner=? OR EXISTS(SELECT 1 FROM document_reviewers WHERE employee_id=?))`)
- .bind(actor,req.params.id,file.sha256,actor,actor).run()
+ .bind(actor,req.params.id,file.sha256,actor,actor))
  if(!access.meta.changes)throw unavailable()
  res.set({'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="document.pdf"','Cache-Control':'no-store'}).end(bytes)
  })

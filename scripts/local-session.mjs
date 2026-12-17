@@ -19,7 +19,7 @@ if(identity==='init'){
  const context=await browser.newContext()
  await context.addCookies([{name:'pulse_fixture',value:token,url:origin,httpOnly:true,sameSite:'Strict'}])
  const page=await context.newPage()
- await page.goto(origin+'/account')
+ await page.goto(origin+(smoke?'/account':'/login'))
  await page.getByRole('heading',{name:'Welcome, '+({admin:'Sample Administrator',employee:'Sample Employee',leadership:'Sample Leadership',alternate:'Sample Alternate Manager'}[identity])}).waitFor()
  if(smoke){
  const result=await context.request.get(origin+'/api/v1/workforce/departments')
@@ -42,6 +42,6 @@ if(identity==='init'){
  await mkdir('docs/ui-review/phase-1-step-4',{recursive:true})
  await page.screenshot({path:'docs/ui-review/phase-1-step-4/'+identity+'.png',fullPage:true})
  console.log('Verified local '+identity+' workflow')
- }else await page.waitForEvent('close',{timeout:0})
+ }else {console.log('Opened '+identity+' workspace at '+page.url());await page.waitForEvent('close',{timeout:0})}
  }finally{await browser.close()}
 }

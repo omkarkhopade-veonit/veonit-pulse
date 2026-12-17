@@ -1,9 +1,15 @@
+import {auditedWrite,auditedBatch} from './audited-write.ts'
 import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
 import {AppError} from '../middleware/errors.ts'
 const invalid=(message:string)=>new AppError(400,'VALIDATION_FAILED',message)
 const request=z.strictObject({start:z.iso.date(),end:z.iso.date(),kind:z.enum(['pto','unpaid']),reason:z.string().trim().min(1).max(500)}).refine(x=>x.start<=x.end&&x.start.slice(0,4)===x.end.slice(0,4))
+const resolvedDates=`WITH RECURSIVE dates(day) AS (SELECT ? UNION ALL SELECT date(day,'+1 day') FROM dates WHERE day<?),
+ resolved AS (SELECT d.day,a.managerId manager, CASE WHEN EXISTS(SELECT 1 FROM json_each(c.working_days) WHERE value=CAST(strftime('%w',d.day) AS INTEGER)) AND h.day IS NULL THEN 1 ELSE 0 END working
+ FROM dates d JOIN assignments a ON a.employeeId=? AND d.day BETWEEN a.start AND coalesce(a.end,d.day) JOIN projects p ON p.id=a.projectId
+ JOIN calendars c ON c.customer_id=p.customerId AND c.year=CAST(substr(d.day,1,4) AS INTEGER) LEFT JOIN holidays h ON h.customer_id=c.customer_id AND h.day=d.day
+ JOIN employees m ON m.id=a.managerId AND m.active=1 JOIN role_grants g ON g.employeeId=m.id AND g.role='rm')`
 export function leave(database:()=>D1Database){
  const router=Router()
  // Leadership access requires both a role and an explicit department grant.
@@ -27,17 +33,22 @@ export function leave(database:()=>D1Database){
  const entitlement=Number(grants.results[0]?.days??0),pending=total('pending'),used=total('approved')
  res.json({adjustments:adjustments.results,journal:journal.results,year,entitlement,pending,used,available:entitlement-pending-used,mine:mine.results,review:queue.results,holidays:holidays.results})
  })
+ router.get('/estimate',async(req,res)=>{
+  const range=z.strictObject({start:z.iso.date(),end:z.iso.date()}).refine(v=>v.start<=v.end&&v.start.slice(0,4)===v.end.slice(0,4)).safeParse(req.query)
+  if(!range.success)throw invalid('Choose dates in order within the same year.')
+  const {start,end}=range.data
+  const estimate=await database().prepare(`${resolvedDates} SELECT sum(working) days FROM resolved
+   HAVING count(*)=(SELECT count(*) FROM dates) AND count(DISTINCT manager)=1 AND sum(working)>0`).bind(start,end,res.locals.person.id).first()
+  if(!estimate)throw invalid('These dates need a configured working calendar and one active reporting manager.')
+  res.json(estimate)
+ })
  router.post('/',async(req,res)=>{
  const parsed=request.safeParse(req.body);if(!parsed.success)throw invalid('Choose a valid date range within a configured leave year.')
  const x=parsed.data,id=res.locals.person.id
  // Resolve every date and its applicable calendar in the same SQL statement as the balance reservation.
- try{const row=await database().prepare(`WITH RECURSIVE dates(day) AS (SELECT ? UNION ALL SELECT date(day,'+1 day') FROM dates WHERE day<?),
- resolved AS (SELECT d.day,a.managerId manager, CASE WHEN EXISTS(SELECT 1 FROM json_each(c.working_days) WHERE value=CAST(strftime('%w',d.day) AS INTEGER)) AND h.day IS NULL THEN 1 ELSE 0 END working
- FROM dates d JOIN assignments a ON a.employeeId=? AND d.day BETWEEN a.start AND coalesce(a.end,d.day) JOIN projects p ON p.id=a.projectId
- JOIN calendars c ON c.customer_id=p.customerId AND c.year=CAST(substr(d.day,1,4) AS INTEGER) LEFT JOIN holidays h ON h.customer_id=c.customer_id AND h.day=d.day
- JOIN employees m ON m.id=a.managerId AND m.active=1 JOIN role_grants g ON g.employeeId=m.id AND g.role='rm')
+ try{const row=(await auditedWrite(database(),res,null,database().prepare(`${resolvedDates}
  INSERT INTO leave_requests(employee_id,manager_id,kind,start,end,days,work_dates,reason)
- SELECT ?,min(manager),?,?,?,sum(working),json_group_array(day) FILTER(WHERE working=1),? FROM resolved HAVING count(*)=(SELECT count(*) FROM dates) AND count(DISTINCT manager)=1 AND sum(working)>0 RETURNING id,days`).bind(x.start,x.end,id,id,x.kind,x.start,x.end,x.reason).first()
+ SELECT ?,min(manager),?,?,?,sum(working),json_group_array(day) FILTER(WHERE working=1),? FROM resolved HAVING count(*)=(SELECT count(*) FROM dates) AND count(DISTINCT manager)=1 AND sum(working)>0 RETURNING id,days`).bind(x.start,x.end,id,id,x.kind,x.start,x.end,x.reason))).results[0]
  if(!row)throw invalid('Dates require a configured calendar, working days and one active internal manager.')
  res.status(201).json({data:row})
  }catch(e){if(e instanceof Error && /leave balance or overlap conflict/.test(e.message))throw invalid('Insufficient PTO or overlapping leave');throw e}
@@ -47,7 +58,7 @@ export function leave(database:()=>D1Database){
  if(!input.success)throw invalid('Rejection requires a reason')
  const x=input.data,actor=res.locals.person.id
  const scope=x.state==='withdrawn'?'employee_id=?1':canReview
- const result=await database().prepare("UPDATE leave_requests SET state=?2,decision_note=?3,actor_id=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?4 AND state='pending' AND "+scope).bind(actor,x.state,x.note,req.params.id).run()
+ const result=await auditedWrite(database(),res,null,database().prepare("UPDATE leave_requests SET state=?2,decision_note=?3,actor_id=?1,updated_at=CURRENT_TIMESTAMP WHERE id=?4 AND state='pending' AND "+scope).bind(actor,x.state,x.note,req.params.id))
  if(!result.meta.changes)throw new AppError(404,'NOT_FOUND','Pending request unavailable');res.json({success:true})
  })
  router.get('/calendars',async(req,res)=>{
@@ -65,7 +76,7 @@ export function leave(database:()=>D1Database){
      workingDays:z.array(z.number().int().min(0).max(6)).min(1).max(7)}).safeParse(req.body)
    if(!parsed.success||new Set(parsed.data.workingDays).size!==parsed.data.workingDays.length)throw invalid('Choose unique working weekdays')
    const v=parsed.data,db=database(),actor=res.locals.person.id
-   const [change]=await db.batch([db.prepare('UPDATE calendars SET working_days=?,revised_by=?,revision=revision+1 WHERE customer_id=? AND year=? AND revision=?')
+   const [change]=await auditedBatch(db,res,'calendar/'+v.customerId+'/'+v.year,[db.prepare('UPDATE calendars SET working_days=?,revised_by=?,revision=revision+1 WHERE customer_id=? AND year=? AND revision=?')
      .bind(JSON.stringify(v.workingDays),actor,v.customerId,v.year,v.revision),
      db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'calendar.updated',? WHERE changes()=1").bind(actor,actor)])
    if(!change.meta.changes)throw new AppError(409,'CONFLICT','Calendar changed. Reload before saving.')
@@ -76,7 +87,7 @@ export function leave(database:()=>D1Database){
  const parsed=z.strictObject({customerId:z.number().int().positive(),year:z.number().int().min(1900).max(9999),workingDays:z.array(z.number().int().min(0).max(6)).min(1).max(7)}).safeParse(req.body)
  if(!parsed.success||new Set(parsed.data.workingDays).size!==parsed.data.workingDays.length)throw invalid('Invalid calendar or duplicate weekday')
  const v=parsed.data
- const result=await database().prepare('INSERT INTO calendars(customer_id,year,working_days,revised_by) SELECT id,?,?,? FROM customers WHERE id=? ON CONFLICT DO NOTHING').bind(v.year,JSON.stringify(v.workingDays),res.locals.person.id,v.customerId).run()
+ const result=await auditedWrite(database(),res,'calendar/'+v.customerId+'/'+v.year,database().prepare('INSERT INTO calendars(customer_id,year,working_days,revised_by) SELECT id,?,?,? FROM customers WHERE id=? ON CONFLICT DO NOTHING').bind(v.year,JSON.stringify(v.workingDays),res.locals.person.id,v.customerId))
  if(!result.meta.changes)throw invalid('Customer unavailable or calendar exists')
  res.sendStatus(201)
  })
@@ -87,8 +98,8 @@ export function leave(database:()=>D1Database){
    if(!parsed.success||parsed.data.previousDays===parsed.data.days)throw invalid('Enter the current grant, revised grant and reason')
    const v=parsed.data
    try{
-     await database().prepare('INSERT INTO pto_adjustments(employee_id,year,previous_days,days,reason,actor) VALUES(?,?,?,?,?,?)')
-     .bind(v.employeeId,v.year,v.previousDays,v.days,v.reason,res.locals.person.id).run()
+     await auditedWrite(database(),res,null,database().prepare('INSERT INTO pto_adjustments(employee_id,year,previous_days,days,reason,actor) VALUES(?,?,?,?,?,?)')
+     .bind(v.employeeId,v.year,v.previousDays,v.days,v.reason,res.locals.person.id))
    }catch(error){
      if(error instanceof Error&&/grant changed|constraint/i.test(error.message))throw new AppError(409,'CONFLICT','Check the current grant and days already reserved or consumed')
      throw error
@@ -100,7 +111,7 @@ export function leave(database:()=>D1Database){
  const parsed=z.strictObject({employeeId:z.number().int().positive(),year:z.number().int().min(1900).max(9999),days:z.number().int().min(0).max(366)}).safeParse(req.body)
  if(!parsed.success)throw invalid('Invalid annual grant')
  const v=parsed.data,db=database()
- const [r]=await db.batch([db.prepare('INSERT INTO pto_grants(employee_id,year,days) SELECT id,?,? FROM employees WHERE id=? AND active=1 ON CONFLICT DO NOTHING').bind(v.year,v.days,v.employeeId),
+ const [r]=await auditedBatch(db,res,'entitlement/'+v.employeeId+'/'+v.year,[db.prepare('INSERT INTO pto_grants(employee_id,year,days) SELECT id,?,? FROM employees WHERE id=? AND active=1 ON CONFLICT DO NOTHING').bind(v.year,v.days,v.employeeId),
  db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'pto.granted',? WHERE changes()=1").bind(res.locals.person.id,v.employeeId)])
  if(!r.meta.changes)throw invalid('Employee unavailable or annual grant exists')
  res.sendStatus(201)
@@ -109,7 +120,7 @@ export function leave(database:()=>D1Database){
  if(!res.locals.admin){res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId});return}
  const parsed=z.strictObject({customerId:z.number().int().positive(),day:z.iso.date(),name:z.string().trim().min(1).max(100)}).safeParse(req.body)
  if(!parsed.success)throw invalid('Invalid holiday');const x=parsed.data
- const result=await database().prepare('INSERT INTO holidays(customer_id,year,day,name) SELECT customer_id,year,?,? FROM calendars WHERE customer_id=? AND year=? ON CONFLICT(customer_id,day) DO NOTHING').bind(x.day,x.name,x.customerId,Number(x.day.slice(0,4))).run()
+ const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO holidays(customer_id,year,day,name) SELECT customer_id,year,?,? FROM calendars WHERE customer_id=? AND year=? ON CONFLICT(customer_id,day) DO NOTHING').bind(x.day,x.name,x.customerId,Number(x.day.slice(0,4))))
  if(!result.meta.changes)throw invalid('Calendar unavailable or date already published');res.sendStatus(201)
  })
  return router

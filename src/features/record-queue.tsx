@@ -1,15 +1,16 @@
 import {useEffect,useState,type ReactNode} from 'react'
 
-export function RecordQueue<T extends {id:number}>({endpoint,title,revision,render,initialSort="oldest",alphabetical=false}:{
- endpoint:string;title:string;revision:number;initialSort?:"oldest"|"newest";alphabetical?:boolean;render:(row:T)=>ReactNode
+export function RecordQueue<T extends {id:number}>({endpoint,title,revision,render,initialSort="oldest",alphabetical=false,filters=""}:{
+ endpoint:string;title:string;revision:number;filters?:string;initialSort?:"oldest"|"newest";alphabetical?:boolean;render:(row:T)=>ReactNode
 }){
  const [search,setSearch]=useState(''),[sort,setSort]=useState<string>(initialSort),[page,setPage]=useState(1)
  const [result,setResult]=useState<{key:string;rows:T[];total:number;error:boolean}>()
- const key=JSON.stringify([endpoint,search,sort,page,revision])
+ const key=JSON.stringify([endpoint,filters,search,sort,page,revision])
  useEffect(()=>{
    const ctrl=new AbortController()
    async function load(){
-     const params=new URLSearchParams({search,sort,page:String(page)})
+     const params=new URLSearchParams(filters)
+     params.set('search',search);params.set('sort',sort);params.set('page',String(page))
      const response=await fetch(endpoint+'?'+params,{signal:ctrl.signal})
      if(!response.ok)throw Error()
      const data=await response.json()
@@ -20,7 +21,7 @@ export function RecordQueue<T extends {id:number}>({endpoint,title,revision,rend
    }
    void load().catch(()=>{if(!ctrl.signal.aborted)setResult({key,rows:[],total:0,error:true})})
    return ()=>ctrl.abort()
- },[endpoint,search,sort,page,key])
+ },[endpoint,filters,search,sort,page,key])
  return <section aria-label={title}><h3>{title}</h3>
  <label>Search {title.toLowerCase()}<input type="search" value={search} maxLength={100} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
  <label>Sort {title.toLowerCase()}<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}><option value="oldest">{alphabetical?'A to Z':'Oldest first'}</option><option value="newest">{alphabetical?'Z to A':'Newest first'}</option></select></label>

@@ -21,3 +21,7 @@ Workspace comes from the URL. Drawer, sidebar and employee scenario state stay i
 Introduce feature API clients when real endpoints exist. Keep URLs relative and propagate abort signals, validate response bodies and expose recoverable errors. Do not put real HR information into fixture modules.
 
 Employee pending tasks derive from fixture domain statuses in features/employee/tasks.ts. Counts and rows consume the same list. Dashboard workforce groups and percentages share one summary in mocks/dashboard-data.ts. The shared health schema drives src/lib/api-client.ts.
+
+## Step 5B authenticated navigation
+
+FunctionalWorkspace protects /admin/:slug and /employee/:slug using the same-origin session, employee and grants endpoints. The shared AppShell contains live feature components. Authenticated sign-in selects the server-determined dashboard. The legacy /account page still hosts the combined workflow surface for existing integrations. Presentation dashboards are isolated under /dev/preview/admin and /dev/preview/employee. See STEP_5B_QA.md for current routes and role scopes.

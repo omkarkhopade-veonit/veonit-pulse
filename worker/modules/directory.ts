@@ -1,3 +1,4 @@
+import {auditedBatch} from './audited-write.ts'
 import {Router} from 'express'
 import {z} from 'zod'
 import { AppError } from '../middleware/errors.ts'
@@ -6,7 +7,9 @@ export function directory(database:()=>D1Database){
  const router=Router()
  router.get('/',async(req,res)=>{
  const query=z.strictObject({
-   search:z.string().trim().max(100).default(''),
+   department:z.coerce.number().int().positive().optional(),location:z.coerce.number().int().positive().optional(),
+   project:z.coerce.number().int().positive().optional(),customer:z.coerce.number().int().positive().optional(),
+   status:z.enum(['active','inactive']).optional(),search:z.string().trim().max(100).default(''),
    page:z.coerce.number().int().min(1).max(10000).default(1),
    limit:z.coerce.number().int().min(1).max(500).default(500),
    sort:z.enum(['name','number']).default('name')
@@ -14,8 +17,12 @@ export function directory(database:()=>D1Database){
  if(!query.success)throw new AppError(400,'VALIDATION_FAILED','Invalid directory filters')
  const {search,page,limit,sort}=query.data
  const rows=await database().prepare(`SELECT id,number,name,email,active,departmentId,locationId,designation,joined_on FROM employees
- WHERE instr(lower(name),lower(?)) OR instr(lower(number),lower(?)) OR instr(lower(email),lower(?)) OR ?=''
- ORDER BY ${sort} COLLATE NOCASE,id LIMIT ? OFFSET ?`).bind(search,search,search,search,limit+1,(page-1)*limit).all()
+ WHERE (instr(lower(name),lower(?1)) OR instr(lower(number),lower(?1)) OR instr(lower(email),lower(?1)) OR ?1='')
+ AND (?2 IS NULL OR departmentId=?2) AND (?3 IS NULL OR locationId=?3) AND (?4 IS NULL OR active=?4)
+ AND ((?5 IS NULL AND ?6 IS NULL) OR EXISTS(SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId
+ WHERE a.employeeId=employees.id AND date('now') BETWEEN a.start AND coalesce(a.end,'9999-12-31')
+ AND (?5 IS NULL OR a.projectId=?5) AND (?6 IS NULL OR p.customerId=?6)))
+ ORDER BY ${sort} COLLATE NOCASE,id LIMIT ?7 OFFSET ?8`).bind(search,query.data.department??null,query.data.location??null,query.data.status?Number(query.data.status==='active'):null,query.data.project??null,query.data.customer??null,limit+1,(page-1)*limit).all()
  res.json({success:true,data:rows.results.slice(0,limit),hasNext:rows.results.length>limit})
  })
  router.post('/',async(req,res)=>{
@@ -24,12 +31,12 @@ export function directory(database:()=>D1Database){
  const e=input.data,db=database()
  if(!e.email.endsWith('@example.invalid') && !e.email.endsWith('@veonit.com'))throw new AppError(400,'VALIDATION_FAILED','Internal email required')
  try{
- await db.batch([
+ await auditedBatch(db,res,null,[
  db.prepare('INSERT INTO employees(number,name,email,departmentId,locationId,management) VALUES(?,?,?,?,?,?)').bind(e.number,e.name,e.email,e.departmentId,e.locationId,Number(e.management)),
  db.prepare("INSERT INTO reporting_lines(employee_id,manager_id) VALUES((SELECT id FROM employees WHERE number=?),(SELECT e.id FROM employees e JOIN role_grants r ON e.id=r.employeeId WHERE e.id=? AND e.active=1 AND r.role='rm'))").bind(e.number,e.managerId),
  db.prepare("INSERT INTO role_grants(employeeId,role) SELECT id,'employee' FROM employees WHERE number=?").bind(e.number),
  db.prepare("INSERT INTO invitations(employee_id) SELECT id FROM employees WHERE number=?").bind(e.number),
- db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'employee.created',id FROM employees WHERE number=?").bind(res.locals.person.id,e.number)
+ db.prepare("INSERT INTO audit_events(actor_id,event,subject_id,resource_ref) SELECT ?,'employee.created',id,'employee/'||id FROM employees WHERE number=?").bind(res.locals.person.id,e.number)
  ])
  }catch(error){if(error instanceof Error && /constraint/i.test(error.message))throw new AppError(400,'VALIDATION_FAILED','Check unique employee details and organization references');throw error}
  res.status(201).json({success:true,data:{number:e.number,invitation:'queued'}})
@@ -67,7 +74,7 @@ export function directory(database:()=>D1Database){
  const v=parsed.data,target=Number(req.params.id),actor=res.locals.person.id,db=database()
  if(!Number.isSafeInteger(target)||(!v.active && target===actor))throw new AppError(400,'VALIDATION_FAILED','Invalid deactivation')
  const org=v.organization
- const [r]=await db.batch([db.prepare(`UPDATE employees SET name=?,active=?,departmentId=coalesce(?,departmentId),
+ const [r]=await auditedBatch(db,res,null,[db.prepare(`UPDATE employees SET name=?,active=?,departmentId=coalesce(?,departmentId),
  locationId=coalesce(?,locationId),designation=coalesce(?,designation),joined_on=CASE WHEN ? THEN ? ELSE joined_on END WHERE id=? AND name=? AND active=?
  AND (?=0 OR joined_on IS ?) AND (? IS NULL OR (departmentId=? AND locationId=? AND designation=? AND EXISTS(SELECT 1 FROM departments WHERE id=? AND archived=0)
  AND EXISTS(SELECT 1 FROM locations WHERE id=? AND archived=0) AND (departmentId=? OR NOT EXISTS(SELECT 1 FROM leave_requests WHERE employee_id=employees.id AND state='pending'))))

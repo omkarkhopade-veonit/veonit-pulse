@@ -1,3 +1,4 @@
+import {auditedWrite} from './audited-write.ts'
 import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
@@ -18,8 +19,8 @@ export function time(database:()=>D1Database){
    const parsed=z.strictObject({week:z.iso.date(),minutes:z.number().int().min(1).max(10080)}).safeParse(req.body)
    if(!parsed.success||new Date(parsed.data.week).getUTCDay()!==1)throw invalid('Select a Monday and a valid weekly target')
    const v=parsed.data
-   const change=await database().prepare(`INSERT INTO weekly_targets(effective_week,target_minutes,actor)
-     SELECT ?,?,? WHERE ?>=date('now','-6 days','weekday 1') ON CONFLICT DO NOTHING`).bind(v.week,v.minutes,res.locals.person.id,v.week).run()
+   const change=await auditedWrite(database(),res,null,database().prepare(`INSERT INTO weekly_targets(effective_week,target_minutes,actor)
+     SELECT ?,?,? WHERE ?>=date('now','-6 days','weekday 1') ON CONFLICT DO NOTHING`).bind(v.week,v.minutes,res.locals.person.id,v.week))
    if(!change.meta.changes)throw new AppError(409,'CONFLICT','Choose a current or future week without a configured target')
    res.sendStatus(201)
  })
@@ -48,7 +49,7 @@ export function time(database:()=>D1Database){
  WHERE n=? AND (?=0 OR (managers=1 AND 1=(SELECT count(DISTINCT managerId) FROM assignments WHERE employeeId=? AND start<=date(?,'+6 days') AND coalesce(end,'9999-12-31')>=?))) AND (?=0 OR EXISTS(SELECT 1 FROM timesheets WHERE employee_id=? AND week=?))
  ON CONFLICT(employee_id,week) DO UPDATE SET lines=excluded.lines,state=excluded.state,manager_id=excluded.manager_id,revision=timesheets.revision+1
  WHERE timesheets.revision=? AND timesheets.state IN ('draft','returned') RETURNING id`
- const row=await database().prepare(command).bind(JSON.stringify(lines),id,id,week,submit?'submitted':'draft',week,lines.length,Number(submit),id,week,week,revision,id,week,revision).first()
+ const row=(await auditedWrite(database(),res,null,database().prepare(command).bind(JSON.stringify(lines),id,id,week,submit?'submitted':'draft',week,lines.length,Number(submit),id,week,week,revision,id,week,revision))).results[0]
  if(!row)throw invalid('Check assignment dates, revision and state. Weeks spanning different managers require routing review.')
  res.json({success:true,data:row})
  })
@@ -56,7 +57,7 @@ export function time(database:()=>D1Database){
  const v=z.strictObject({revision:z.number().int().positive(),decision:z.enum(['approved','returned']),feedback:z.string().trim().max(600)}).refine(x=>x.decision!=='returned'||x.feedback.length>0).safeParse(req.body)
  if(!v.success)throw invalid('A return requires feedback.')
  const actor=res.locals.person.id
- const result=await database().prepare("UPDATE timesheets SET state=?,feedback=?,decided_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND state='submitted' AND revision=? AND manager_id=? AND employee_id<>? AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=? AND role='rm')").bind(v.data.decision,v.data.feedback,req.params.id,v.data.revision,actor,actor,actor).run()
+ const result=await auditedWrite(database(),res,null,database().prepare("UPDATE timesheets SET state=?,feedback=?,decided_at=CURRENT_TIMESTAMP,revision=revision+1 WHERE id=? AND state='submitted' AND revision=? AND manager_id=? AND employee_id<>? AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=? AND role='rm')").bind(v.data.decision,v.data.feedback,req.params.id,v.data.revision,actor,actor,actor))
  if(!result.meta.changes)throw new AppError(404,'NOT_FOUND','Submission unavailable')
  res.json({success:true})
  })

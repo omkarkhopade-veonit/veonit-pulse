@@ -1,3 +1,4 @@
+import {Departments} from './departments'
 import {Administration} from './administration'
 import {Onboarding} from './onboarding'
 import {Documents} from './documents'
@@ -8,20 +9,26 @@ import {Bulletins} from './bulletins'
 import {Operations} from './operations'
 import {Directory} from './directory'
 import {useEffect,useState} from 'react'
-type Department={id:number;name:string}
 export function Account(){
+ const [access,setAccess]=useState<{roles:{role:string}[];leaveDepartments:{name:string}[];documentReviewer:boolean;history:{event:string;createdAt:string;metadata:string}[]}>()
  const [personId,setPersonId]=useState(0)
- const [person,setPerson]=useState(''),[admin,setAdmin]=useState(false),[rows,setRows]=useState<Department[]>([]),[message,setMessage]=useState('Loading account…'),[name,setName]=useState('')
+ const [person,setPerson]=useState(''),[admin,setAdmin]=useState(false),[message,setMessage]=useState('Loading account…')
  useEffect(()=>{const controller=new AbortController()
  async function load(){
  const me=await fetch('/api/v1/workforce/me',{signal:controller.signal});if(!me.ok)throw Error('Employee sign-in required')
  const info=await me.json();setPersonId(info.data.id);setPerson(info.data.name);setAdmin(info.workspace==='admin')
- if(info.workspace==='admin'){const response=await fetch('/api/v1/workforce/departments',{signal:controller.signal});if(!response.ok)throw Error('Could not load departments');setRows((await response.json()).data)}
+ const inventory=await fetch('/api/v1/workforce/permissions',{signal:controller.signal})
+ if(inventory.ok)setAccess(await inventory.json())
+
  setMessage('')
  }void load().catch((e:Error)=>{if(!controller.signal.aborted)setMessage(e.message)});return ()=>controller.abort()},[])
  return <div className="live-account"><h1>{person?'Welcome, '+person:'Employee account'}</h1><p role="status">{message}</p>{person&&<><nav aria-label="Account sections" className="account-sections">
  {admin&&<><a href="#directory">Employee directory</a><a href="#departments">Departments</a><a href="#reports">Reports and audit</a></>}
  <a href="#allocations">Allocations</a><a href="#onboarding">Profile and onboarding</a><a href="#documents">Documents</a>
  <a href="#leave-requests">Leave and holidays</a><a href="#weekly-time">Weekly time</a><a href="#company-publications">VeonIT Company Policies</a>
- <button onClick={async()=>{try{const r=await fetch('/api/v1/workforce/logout',{method:'POST'});if(!r.ok)throw Error();const body=await r.json();window.location.assign(body.redirect==='/cdn-cgi/access/logout'?body.redirect:'/login')}catch{setMessage('Sign-out failed. Try again.')}}}>Sign out</button></nav><Overview/></>}{admin&&<section id="departments" className="panel"><h2>Departments</h2><ul>{rows.map(row=><li key={row.id}>{row.name}</li>)}</ul><form onSubmit={async e=>{e.preventDefault();try{const response=await fetch('/api/v1/workforce/departments',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name})});const body=await response.json();if(!response.ok)throw Error(body.error);setRows(prev=>[...prev,body.data]);setName('');setMessage('Department saved');window.dispatchEvent(new Event('pulse-data-change'))}catch{setMessage('Department could not be saved')}}}><label>Department name<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><button className="retry">Add department</button></form></section>}{admin&&<><Directory/><Administration/></>}{person&&<><Operations admin={admin}/><Bulletins admin={admin}/><Onboarding admin={admin}/><WeeklyTime admin={admin}/><Leave admin={admin}/><Documents admin={admin} personId={personId}/></>}</div>
+ <button onClick={async()=>{try{const r=await fetch('/api/v1/workforce/logout',{method:'POST'});if(!r.ok)throw Error();const body=await r.json();window.location.assign(body.redirect==='/cdn-cgi/access/logout'?body.redirect:'/login')}catch{setMessage('Sign-out failed. Try again.')}}}>Sign out</button></nav>{access&&<details><summary>My permissions</summary>
+ <p>Assigned roles: {access.roles.map(r=>r.role).join(', ')}</p><p>Leadership leave scope: {access.leaveDepartments.map(r=>r.name).join(', ')||'None'}</p>
+ <p>Confidential document review: {access.documentReviewer?'Granted':'Not granted'}</p>
+ {access.roles.some(r=>r.role==='rm')&&<p>Reporting manager decisions are restricted to assigned employee records.</p>}
+ <details><summary>Recorded grant changes</summary>{access.history.length?access.history.map((r,i)=><p key={i}>{r.createdAt} UTC / {r.event} / {r.metadata}</p>):<p>No changes recorded since grant history began.</p>}</details></details>}<Overview/></>}{admin&&<Departments/>}{admin&&<><Directory/><Administration/></>}{person&&<><Operations admin={admin}/><Bulletins admin={admin}/><Onboarding admin={admin}/><WeeklyTime admin={admin}/><Leave admin={admin}/><Documents admin={admin} personId={personId}/></>}</div>
 }

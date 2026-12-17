@@ -25,7 +25,7 @@ try {
         node scripts/check-ui.mjs $origin --production
         if ($LASTEXITCODE) { throw 'Production preview suite failed' }
     } else {
-        foreach ($suite in @('check-document-release','check-workflows','check-ui')) {
+        foreach ($suite in @('check-document-release','check-workflows','check-workspace-routes','check-ui')) {
             node "scripts/$suite.mjs" $origin
             if ($LASTEXITCODE) { throw "$suite failed" }
         }

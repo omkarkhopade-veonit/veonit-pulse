@@ -1,3 +1,4 @@
+import {recordExport} from './operational-reports.ts'
 import {reportCsv} from './report-csv.ts'
 import {Router} from 'express'
 import {z} from 'zod'
@@ -34,6 +35,7 @@ export function timeReport(database:()=>D1Database){
    ])
    if(exporting){
      if(records.results.length>5000)throw new AppError(400,'VALIDATION_FAILED','Narrow the filters to at most 5000 entries')
+     await recordExport(db,res,'time-entries',records.results.length)
      res.set({'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="time-entries.csv"','Cache-Control':'no-store'})
      .send(reportCsv(['employee','day','customer','project','state','internal','billable'],records.results))
      return

@@ -1,3 +1,4 @@
+import {auditedWrite,auditedBatch} from './audited-write.ts'
 import {recordQueue} from './record-queue.ts'
 import {Router} from 'express'
 import {z} from 'zod'
@@ -5,7 +6,8 @@ import {AppError} from '../middleware/errors.ts'
 const id=z.number().int().positive()
 const name=z.string().trim().min(1).max(120)
 const input=z.strictObject({employeeId:id,projectId:id,managerId:id,start:z.iso.date()})
-const history=`SELECT a.id,e.number,e.name AS employee,p.name AS project,c.name AS customer,m.name AS manager,a.start,a.end
+const history=`SELECT a.id,e.number,e.name AS employee,p.name AS project,c.name AS customer,m.name AS manager,a.start,a.end,
+ CASE WHEN e.management THEN 'Management' WHEN c.internal THEN 'Internal' ELSE 'Billable' END classification
  FROM assignments a JOIN employees e ON e.id=a.employeeId JOIN projects p ON p.id=a.projectId JOIN customers c ON c.id=p.customerId JOIN employees m ON m.id=a.managerId`
 function rejected(){return new AppError(400,'VALIDATION_FAILED','Check the dates, employee, project and active internal manager. Relieve any existing assignment first.')}
 export function operations(database:()=>D1Database){
@@ -30,16 +32,16 @@ export function operations(database:()=>D1Database){
  res.json({data:{customers,projects,employees,managers,assignments}})
  })
  router.post('/customers',async(req,res)=>{const v=z.strictObject({name}).safeParse(req.body);if(!v.success)throw rejected()
- const result=await database().prepare('INSERT INTO customers(name,internal) VALUES(?,0) ON CONFLICT(name) DO NOTHING').bind(v.data.name).run()
+ const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO customers(name,internal) VALUES(?,0) ON CONFLICT(name) DO NOTHING').bind(v.data.name))
  if(!result.meta.changes)throw rejected();res.sendStatus(201)})
  router.post('/projects',async(req,res)=>{const v=z.strictObject({customerId:id,name}).safeParse(req.body);if(!v.success)throw rejected()
- const result=await database().prepare('INSERT INTO projects(name,customerId) SELECT ?,id FROM customers WHERE id=? AND archived=0 ON CONFLICT(customerId,name) DO NOTHING').bind(v.data.name,v.data.customerId).run()
+ const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO projects(name,customerId) SELECT ?,id FROM customers WHERE id=? AND archived=0 ON CONFLICT(customerId,name) DO NOTHING').bind(v.data.name,v.data.customerId))
  if(!result.meta.changes)throw rejected();res.sendStatus(201)})
  router.post('/timesheet-policy',async(req,res)=>{
  const v=z.strictObject({projectId:id,effectiveFrom:z.iso.date(),mandatory:z.enum(['required','optional'])}).safeParse(req.body)
  if(!v.success)throw rejected()
  const db=database(),p=v.data
- const [r]=await db.batch([db.prepare(`INSERT INTO project_timesheet_policy(project_id,effective_from,mandatory,author)
+ const [r]=await auditedBatch(db,res,'project/'+p.projectId,[db.prepare(`INSERT INTO project_timesheet_policy(project_id,effective_from,mandatory,author)
  SELECT p.id,?,?,? FROM projects p JOIN customers c ON c.id=p.customerId WHERE p.id=? AND p.archived=0 AND c.internal=0 AND ?>=date('now') ON CONFLICT DO NOTHING`).bind(p.effectiveFrom,Number(p.mandatory==='required'),res.locals.person.id,p.projectId,p.effectiveFrom),
  db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'timesheet.policy_set',? WHERE changes()=1").bind(res.locals.person.id,res.locals.person.id)])
  if(!r.meta.changes)throw rejected()
@@ -50,7 +52,7 @@ export function operations(database:()=>D1Database){
  if(!parsed.success)throw rejected()
  const v=parsed.data,db=database()
  try {
- const [write]=await db.batch([db.prepare(`INSERT INTO reporting_lines(employee_id,manager_id)
+ const [write]=await auditedBatch(db,res,'employee/'+v.employeeId,[db.prepare(`INSERT INTO reporting_lines(employee_id,manager_id)
  SELECT e.id,m.id FROM employees e JOIN employees m ON m.id=? JOIN role_grants g ON g.employeeId=m.id AND g.role='rm'
  WHERE e.id=? AND e.active=1 AND m.active=1 AND e.id<>m.id AND (?=0 OR EXISTS(SELECT 1 FROM reporting_lines WHERE employee_id=e.id))
  AND NOT EXISTS(WITH RECURSIVE chain(id) AS(SELECT m.id UNION SELECT r.manager_id FROM reporting_lines r JOIN chain c ON r.employee_id=c.id) SELECT 1 FROM chain WHERE id=e.id)
@@ -65,22 +67,24 @@ export function operations(database:()=>D1Database){
  if(!v.success)throw rejected()
  const sql=v.data.kind==='customer'?`UPDATE customers SET archived=1 WHERE id=? AND archived=0 AND internal=0 AND NOT EXISTS(SELECT 1 FROM projects WHERE customerId=customers.id AND archived=0)`:
  `UPDATE projects SET archived=1 WHERE id=? AND archived=0 AND NOT EXISTS(SELECT 1 FROM assignments WHERE projectId=projects.id AND coalesce(end,'9999-12-31')>=date('now'))`
- const result=await database().prepare(sql).bind(v.data.recordId).run()
+ const db=database()
+ const [result]=await auditedBatch(db,res,v.data.kind+'s/'+v.data.recordId,[db.prepare(sql).bind(v.data.recordId),
+ db.prepare("INSERT INTO audit_events(actor_id,event,subject_id,metadata) SELECT ?,?,?,json_object('archived',1) WHERE changes()=1").bind(res.locals.person.id,v.data.kind+'.archived',res.locals.person.id)])
  if(!result.meta.changes)throw new AppError(409,'CONFLICT','Resolve active projects or assignments first')
  res.sendStatus(200)
  })
  router.post('/assign',async(req,res)=>{
  const v=input.safeParse(req.body);if(!v.success)throw rejected()
  const a=v.data,db=database()
- try{await db.batch([
+ try{await auditedBatch(db,res,null,[
  db.prepare('INSERT INTO assignments(employeeId,projectId,managerId,start) VALUES(?,?,?,?)').bind(a.employeeId,a.projectId,a.managerId,a.start),
- db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) VALUES(?,'allocation.assigned',?)").bind(res.locals.person.id,a.employeeId)
+ db.prepare("INSERT INTO audit_events(actor_id,event,subject_id,resource_ref,metadata) SELECT ?,'allocation.assigned',employeeId,'allocation/'||id,json_object('project',projectId,'manager',managerId,'start',start) FROM assignments WHERE employeeId=? AND start=?").bind(res.locals.person.id,a.employeeId,a.start)
  ])}catch(e){if(e instanceof Error && /constraint|allocation denied/i.test(e.message))throw rejected();throw e}
  res.sendStatus(201)})
  router.post('/relieve',async(req,res)=>{
  const v=z.strictObject({assignmentId:id,end:z.iso.date()}).safeParse(req.body);if(!v.success)throw rejected()
  const db=database(),a=v.data
- const [update]=await db.batch([db.prepare('UPDATE assignments SET end=? WHERE id=? AND end IS NULL AND start<=?').bind(a.end,a.assignmentId,a.end),
+ const [update]=await auditedBatch(db,res,'allocation/'+a.assignmentId,[db.prepare('UPDATE assignments SET end=? WHERE id=? AND end IS NULL AND start<=?').bind(a.end,a.assignmentId,a.end),
  db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'allocation.relieved',employeeId FROM assignments WHERE id=? AND changes()=1").bind(res.locals.person.id,a.assignmentId)])
  if(!update.meta.changes)throw rejected();res.sendStatus(200)})
  return router

@@ -1,3 +1,4 @@
+import {auditedWrite} from './audited-write.ts'
 import {administration} from './administration.ts'
 import {onboarding} from './onboarding.ts'
 import {documents} from './documents.ts'
@@ -54,7 +55,16 @@ export function workforce(bindings:()=>Bindings){
    res.clearCookie('pulse_fixture',{path:'/',httpOnly:true,sameSite:'strict'})
    res.set('Cache-Control','no-store').json({redirect:res.locals.fixture?'/login':'/cdn-cgi/access/logout'})
  })
- router.get('/session',(_req,res)=>res.json({authenticated:true}))
+ router.get('/permissions',async(_req,res)=>{
+ const db=bindings().DB,id=res.locals.person.id
+ const [roles,departments,reviewer,history]=await db.batch([
+  db.prepare('SELECT role FROM role_grants WHERE employeeId=? ORDER BY role').bind(id),
+  db.prepare("SELECT d.name FROM leadership_leave_scope s JOIN departments d ON d.id=s.department WHERE s.leader=?1 AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='leadership') ORDER BY d.name").bind(id),
+  db.prepare('SELECT 1 FROM document_reviewers WHERE employee_id=?').bind(id),
+  db.prepare("SELECT event,createdAt,metadata FROM system_audit_events WHERE subject_id=? AND event IN ('grant.assigned','grant.revoked') ORDER BY id DESC LIMIT 50").bind(id)])
+ res.json({roles:roles.results,leaveDepartments:departments.results,documentReviewer:!!reviewer.results.length,history:history.results})
+ })
+ router.get('/session',(_req,res)=>res.json({authenticated:true,workspace:res.locals.admin?'admin':'employee'}))
  router.use('/publications',publications(()=>bindings().DB))
  router.use('/overview',overview(()=>bindings().DB))
  router.use('/leave',leave(()=>bindings().DB))
@@ -70,7 +80,9 @@ export function workforce(bindings:()=>Bindings){
  router.post('/departments',async(req,res)=>{
  const parsed=z.strictObject({name:z.string().trim().min(1).max(100)}).safeParse(req.body)
  if(!parsed.success){res.status(400).json({success:false,error:'Invalid department',code:'VALIDATION_FAILED',requestId:res.locals.requestId});return}
- const row=await drizzle(bindings().DB).insert(departments).values(parsed.data).onConflictDoNothing().returning().get()
+ const database=bindings().DB
+ const write=await auditedWrite(database,res,null,database.prepare('INSERT INTO departments(name) VALUES(?) ON CONFLICT DO NOTHING RETURNING id,name').bind(parsed.data.name))
+ const row=write.results[0]
  if(!row){res.status(409).json({success:false,error:'Department exists',code:'CONFLICT',requestId:res.locals.requestId});return}
  res.status(201).json({success:true,data:row})
  })

@@ -20,3 +20,20 @@ Use QA_HANDOFF.md for the cross-module scenarios. Record independent manual resu
 For migration 0025, submit an onboarding item as its owner. It should leave the employee action list while awaiting review. Return it with a correction, confirm it appears again, resubmit it and verify it once as a separate Admin. Calendar edits should show the working weekdays, reviewer and revision with the prior version retained. For 0026, use the request ID of a successful master edit to find the single audit row and its resource reference. For 0027, check that a new notification links to the matching authorized workflow and remains private to its recipient.
 
 For 0028, open Workflow history after completing a checklist submit, return, resubmit and review journey. Check the recorded order and UTC times. A different employee who neither owns the item nor acted on it must see no events for that record. Legacy records retain their existing audit evidence. No retrospective timeline entries are inferred.
+
+## Audit, permissions and operational reports
+
+| Scenario | Expected result |
+|---|---|
+| Apply as employee, approve as the assigned reviewer and search Admin history by leave ID | Two ordered events show their own actors and distinct request IDs. Filtering by either request returns that operation. Ordinary employee audit access returns 403. |
+| Filter approved leave by employee and date. Compare summary, rows and downloaded CSV | Persisted approved working days reconcile. Export has a request-correlated audit event. Employee export returns 403. |
+| Filter workforce, allocations, adjustments, missing mandatory weeks and onboarding | Report-specific dates, statuses and totals appear. Project/customer apply to allocations. Empty results display explicitly. |
+| Open Account as employee, then attempt to POST a role assignment | Only own permissions are visible. Employee POST is denied and Admin has no mutation endpoint. |
+| Inspect older history and scanner results | Missing historical request IDs stay empty. Scanner results show job/version provenance. Free-text reasons and private document contents are absent from change metadata. |
+| Trigger duplicate organization creation in disposable migration test | Database rolls back context and mutation. Next successful request records its own actor and correlation. |
+
+Keyboard check for Ankita: operate report selection and filters, open resource history, clear filters and confirm focus and visible results at narrow width. Independently assess screen-reader announcements and both themes.
+
+## Step 5B sidebar regression
+
+Run node scripts/check-workspace-routes.mjs http://127.0.0.1:5173 on a signed-fixture development server with local synthetic data. It checks every role-visible destination through navigation and reload, both themes, narrow/desktop widths, mobile keyboard focus, role denials, browser error events, contact persistence, calendar estimate and a complete cross-role checklist. See STEP_5B_QA.md for complementary manual scenarios and expected results.

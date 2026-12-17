@@ -82,3 +82,21 @@ powershell -File scripts/check-local.ps1
 npm.cmd run build
 powershell -File scripts/check-local.ps1 -Production
 ~~~
+
+## Current local QA candidate
+
+Use the uncommitted 1.0.0 working tree based on develop 8fb2787. Apply additive migrations through 0030. Use Node 24, Edge and existing dependencies. A fresh checkout requires npm.cmd ci. Preserve the existing local key. On first setup only, run node scripts/local-session.mjs init.
+
+~~~powershell
+Set-Location D:\VeonIT\veonit-pulse
+npm.cmd run db:migrate
+npm.cmd run db:seed
+$env:VITE_PULSE_PREVIEW = '1'
+npm.cmd run dev -- --host 127.0.0.1 --port 5276 --strictPort
+~~~
+
+Use the role launchers in QA_HANDOFF.md from a second terminal. Keep a single listener. Stop an interactive development session with Ctrl+C.
+
+## Step 5B launch
+
+Use STEP_5B_QA.md for the current port 5173 and signed role launchers. The launcher opens /login and the verified server identity selects the functional dashboard. Existing /account deep links remain valid. Enter /employee/profile from the signed Employee window. The illustrative dashboard routes under /dev/preview are separate.
