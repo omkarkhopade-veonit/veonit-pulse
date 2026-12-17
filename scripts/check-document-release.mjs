@@ -5,6 +5,7 @@ import {readFile} from 'node:fs/promises'
 import {SignJWT} from 'jose'
 
 const origin = new URL(process.argv[2])
+assert.notEqual(origin.port,'5280','Use the regression server')
 assert.equal(origin.hostname, '127.0.0.1')
 assert.equal(origin.protocol, 'http:')
 const base = origin.origin + '/api/v1/workforce/documents'

@@ -1,3 +1,4 @@
+import {Reference} from './reference'
 import {RecordQueue} from './record-queue'
 import {useState,type FormEvent} from 'react'
 type Post={id:number;has_successor?:number;edition:number;previous_id?:number|null;kind:string;title:string;body:string;starts:string;expires:string|null;department_id:number|null;revision:number;state:string;read_at:string|null}
@@ -9,7 +10,7 @@ export function Bulletins({admin,kind}:{admin:boolean;kind?:'policy'|'announceme
  return <section id="company-publications" className="panel mt-5"><h2>Announcements and company policies</h2><p role="status">{message}</p>{admin&&<form key={edit?.id??'new'} className="grid gap-2" onSubmit={submit}>
  {kind?<input type="hidden" name="kind" value={kind}/>:<label>Publication type<select name="kind" defaultValue={edit?.kind}><option value="announcement">Announcement</option><option value="policy">Company policy</option></select></label>}
  <label>Publication title<input required name="title" maxLength={160} defaultValue={edit?.title}/></label><label>Publication text<textarea required name="body" defaultValue={edit?.body}/></label>
- <label>Audience department ID (blank for all)<input type="number" name="departmentId" defaultValue={edit?.department_id??''}/></label>
+ <Reference name="departmentId" kind="department" label="Audience department" initial={edit?.department_id}/>
  <label>Publish from<input required type="date" name="starts" defaultValue={edit?.starts}/></label><label>Expiry date<input type="date" name="expires" defaultValue={edit?.expires??''}/></label><button className="retry">Save draft</button>{edit&&<button type="button" onClick={()=>setEdit(null)}>Cancel edit</button>}</form>}
  <RecordQueue<Post> title="Policy and announcement library" endpoint={api+(admin?'/editor-list':'/library')+(kind?'/'+kind:'')} initialSort="newest" revision={revision} render={p=><article className="border-t py-3" key={p.id}><small>{p.kind}{p.kind==='policy'?' v'+p.edition:''} · {admin?p.state:p.read_at?'Read':'Unread'}</small><h3>{p.title}</h3><p className="whitespace-pre-wrap">{p.body}</p><small>{p.starts} {p.expires&&'to '+p.expires}</small>
  {admin&&p.kind==='policy'&&p.state!=='draft'&&!p.has_successor&&<button onClick={()=>void mutate('/'+p.id+'/edition','POST',{revision:p.revision})}>Create next policy edition</button>}

@@ -1,3 +1,4 @@
+import {Reference} from './reference'
 import {useEffect,useState} from 'react'
 const reports={
  workforce:['Workforce','Employment start date. Quantity counts employees.'],
@@ -30,7 +31,7 @@ export function OperationalReports(){
  <form key={kind} onReset={()=>{setFilters('');setPage(1)}} onSubmit={e=>{e.preventDefault();const q=new URLSearchParams()
  for(const [k,v] of new FormData(e.currentTarget))if(typeof v==='string'&&v.trim())q.set(k,v.trim())
  setFilters(q.toString());setPage(1)}}>
- {(kind==='allocations'?['employee','department','project','customer']:['employee','department']).map(k=><label key={k}>{k} reference ID<input type="number" min="1" name={k}/></label>)}
+ {(kind==='allocations'?['employee','department','project','customer']:['employee','department']).map(k=><Reference key={k} all kind={k} name={k} label={k}/>)}
  <label>Report state<input name="state" maxLength={32}/></label><label>Start of range<input type="date" name="from"/></label><label>End of range<input type="date" name="to"/></label>
  <button>Apply filters</button><button type="reset">Clear filters</button></form>
  {result?.key!==key?<p role="status">Loading report</p>:!data?<p role="alert">Report unavailable. Check the filter values.</p>:<>

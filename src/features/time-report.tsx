@@ -1,3 +1,4 @@
+import {Reference} from './reference'
 import {useEffect,useState} from 'react'
 
 type Result={summary:{entries:number;internal:number;billable:number};rows:{day:string;employee:string;customer:string;project:string;state:string;billable:number;internal:number}[]}
@@ -22,7 +23,7 @@ export function TimeReport(){
  for(const [k,v] of new FormData(e.currentTarget))if(typeof v==='string'&&v)params.set(k,v)
  setFilters(params.toString());setPage(1);refresh(n=>n+1)
  }} onReset={()=>{setFilters('');setPage(1)}}>
- {['employee','department','customer','project'].map(k=><label key={k}>Report {k} ID<input type="number" min="1" name={k}/></label>)}
+ {['employee','department','customer','project'].map(k=><Reference key={k} all kind={k} name={k} label={k}/>)}
  <label>From date<input type="date" name="from"/></label><label>Through date<input type="date" name="to"/></label>
  <label>Timesheet status<select name="state"><option value="">All statuses</option>{['draft','returned','submitted','approved'].map(v=><option key={v}>{v}</option>)}</select></label>
  <button>Apply report filters</button><button type="reset">Reset report filters</button></form>

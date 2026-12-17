@@ -82,3 +82,62 @@ h2 { font-size:1.02rem; font-weight:640; letter-spacing:-.02em; }
 .profile-link {color:var(--primary);font-weight:600;}
 .content.live-account > h1 {color:var(--primary);margin-bottom:1rem;}
 .content.live-account .panel {overflow-x:auto;}
+
+/* Operational dashboards and employee records */
+.content.live-account {padding:clamp(16px,2vw,30px);max-width:1460px}
+.content.live-account > h1 {font-size:clamp(22px,2vw,29px);letter-spacing:-.035em}
+.content.live-account .panel {padding:18px}
+.content.live-account .panel h2 {margin-bottom:12px}
+.workforce,.workforce section,.summary-grid,.watch,.watch>* {min-width:0}
+.workforce,.summary-grid,.watch {display:grid;gap:16px}
+.summary-grid {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
+.work-row,.distribution a,.directory-title,.filters,.quick-actions {display:flex;align-items:center;gap:12px}
+.work-row {padding:6px 10px;border-radius:6px;font-weight:500}
+.work-row strong {margin-left:auto;font-size:18px;font-variant-numeric:tabular-nums}
+.work-row svg,.content.live-account a:not(.work-row,.distribution a,.watch a) {color:var(--primary)}
+.work-row.total {color:white;background:#1040af;font-weight:650}
+.work-row.total svg {color:#7ed957}
+.work-row.unallocated strong,.live-account [role=alert] {color:var(--destructive)}
+.distribution {max-height:195px;overflow:auto;padding-right:10px;scrollbar-width:thin}
+.distribution a {padding:6px 4px;font-size:13px}
+.distribution a span:first-child {width:42%}
+.bar {background:var(--muted);border-radius:4px;height:8px;flex:1}
+.bar i {display:block;height:100%;background:var(--primary);border-radius:4px}
+.distribution b {min-width:22px;text-align:right}
+.watch {grid-template-columns:repeat(3,minmax(0,1fr))}
+.watch.personal {grid-template-columns:repeat(4,minmax(0,1fr))}
+.live-account .watch .panel {position:relative;margin:0;text-align:left;border-radius:var(--radius);font-size:14px;font-weight:550;line-height:1.4;display:flex;flex-direction:column;justify-content:center}
+.watch strong {font-size:26px;letter-spacing:-.03em}
+.watch svg {position:absolute;top:16px;right:16px;color:var(--primary);background:var(--accent);padding:8px;border-radius:10px;width:36px;height:36px}
+.watch small {font-weight:400;margin-top:3px}
+.watch .panel:hover,.distribution a:hover,.work-row:not(.total):hover,.live-account tbody tr:hover {background:var(--accent)}
+.live-account th {color:var(--muted-foreground);background:var(--muted);font-weight:550;font-size:12px}
+.content.live-account td,.content.live-account th {padding:10px 12px}
+.live-account .badge {background:var(--accent);color:var(--accent-foreground);font-weight:600;border-radius:20px;padding:4px 10px;font-size:12px}
+.directory-title {justify-content:space-between}
+.filters,.quick-actions {flex-wrap:wrap;align-items:end;margin-block:12px}
+.filters label,.hire label {font-weight:550}
+.live-account .retry,.live-account form button[type=submit] {background:#1040af;color:white;border-color:#1040af;font-weight:550}
+.live-account button:not(.retry):hover:not(:disabled){border-color:var(--primary)}
+.live-account .record-editor {width:min(680px,calc(100vw - 32px));max-height:90dvh}
+.live-account .hire form,.live-account .record-editor fieldset:not([hidden]) {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.live-account .record-editor fieldset[hidden] {display:none}
+.hire h3,.hire footer {grid-column:1/-1;border-top:1px solid var(--border);padding-top:10px}
+.hire footer {text-align:right}
+.record-editor h2 {font-size:21px}
+.live-account .record-editor fieldset {width:100%}
+.live-account select,.live-account input {min-height:36px}
+.live-account input[type=checkbox] {min-height:auto}
+.live-account [role=status]:not(:empty) {margin-block:6px;font-size:13px}
+.live-account .quick-actions a {font-weight:600}
+.live-account #tasks p {padding-block:6px}
+.live-account #tasks a {font-weight:550}
+@media(max-width:1100px){.watch.personal{grid-template-columns:repeat(2,minmax(0,1fr))}.watch svg{width:28px;height:28px;padding:5px}}
+@media(max-width:850px){.summary-grid{grid-template-columns:minmax(0,1fr)}.distribution{max-height:210px}}
+@media(max-width:620px){.watch,.watch.personal,.live-account .hire form,.live-account .record-editor fieldset:not([hidden]){grid-template-columns:minmax(0,1fr)}.watch,.workforce,.summary-grid{gap:10px}.live-account .watch .panel{padding:12px 16px}.content.live-account .panel{padding:14px}.profile-link{max-width:110px;font-size:12px}.work-row{padding-inline:4px}.distribution a span:first-child{width:50%}}
+.live-account [aria-invalid=true] {border-color:var(--destructive);outline-color:var(--destructive)}
+.hire [role=alert] {text-align:left;font-weight:550}
+.live-account input[type=checkbox] {width:1rem;height:1rem}
+.live-account .record-editor fieldset:disabled input,.live-account .record-editor fieldset:disabled select {background:var(--muted);opacity:1}
+.live-account .record-editor fieldset:disabled {cursor:default}
+.live-account form button:focus-visible {outline-offset:1px}

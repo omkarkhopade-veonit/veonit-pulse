@@ -1,3 +1,4 @@
+import {WorkforceSummary} from './workforce-summary'
 import {Departments} from './departments'
 import {useEffect,useState} from 'react'
 import {Navigate,useParams} from 'react-router'
@@ -58,7 +59,7 @@ export function FunctionalWorkspace({workspace}:{workspace:Workspace}){
  if(!item||item.permission==='team.approvals'&&!canReview)return <Navigate to={'/'+workspace+'/dashboard'} replace/>
  function module(){
   switch(slug){
-   case 'dashboard':return <Overview workspace={workspace}/>
+   case 'dashboard':return admin?<WorkforceSummary/>:<Overview workspace={workspace}/>
    case 'employees':return <Directory/>
    case 'profile':return <><section className="panel"><h2>Employment details</h2><p>{person.name}</p><p>Employee number: {person.number}</p><p>Corporate email: {person.email}</p></section><Onboarding admin={false} workspace={workspace}/></>
    case 'onboarding':return <Onboarding admin={admin} workspace={workspace}/>
@@ -72,5 +73,5 @@ export function FunctionalWorkspace({workspace}:{workspace:Workspace}){
    case 'settings':return <Settings access={access} admin={admin}/>
   }
  }
- return <AppShell workspace={workspace} person={person.name} approvals={canReview}><h1>{slug==='dashboard'?'Welcome, '+person.name:item.label}</h1><div key={slug}>{module()}</div></AppShell>
+ return <AppShell workspace={workspace} person={person.name} approvals={canReview}><h1>{slug==='dashboard'&&admin?'Workforce overview':slug==='dashboard'?'Welcome, '+person.name:item.label}</h1><div key={slug}>{module()}</div></AppShell>
 }

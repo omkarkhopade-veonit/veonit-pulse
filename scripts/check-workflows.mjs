@@ -4,6 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {SignJWT} from 'jose'
 import {chromium} from 'playwright-core'
 const origin=process.argv[2]
+assert(!origin.endsWith(':5280'),'Use the regression server')
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
 const key=(await readFile('.dev.vars','utf8')).match(/^PULSE_FIXTURE_KEY="([a-f0-9]{64})"$/m)[1]
 const browser=await chromium.launch({channel:'msedge'})

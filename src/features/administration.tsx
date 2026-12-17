@@ -27,7 +27,7 @@ export function Administration(){
  <details><summary>Organization records</summary>
  <label>Record type<select value={master} onChange={e=>{setMaster(e.target.value)}}>{['departments','locations','customers','projects'].map(m=><option key={m}>{m}</option>)}</select></label>
  <OrganizationRecords key={master} master={master}/></details>
- <details><summary>Locations</summary>{data?.locations.map(l=><p key={l.id}>{l.id} {l.name}</p>)}</details>
+ <details><summary>Locations</summary>{data?.locations.map(l=><p key={l.id}>{l.name}</p>)}</details>
  <button onClick={()=>refresh(v=>v+1)}>Refresh reports</button>
  <label>Report year<input maxLength={4} pattern="[0-9]{4}" value={year} onChange={e=>setYear(e.target.value)}/></label><button disabled={!data||!/^([0-9]{4})?$/.test(year)} onClick={download}>Export displayed totals</button> {data&&/^([0-9]{4})?$/.test(year)&&<a href={url+'/totals.csv?year='+year} download>Download totals CSV</a>}
  <details><summary>Reporting and allocation exceptions</summary>

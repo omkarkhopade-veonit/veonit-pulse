@@ -51,3 +51,8 @@ Reports and audit increases from 4/5 to 5/5 for local coverage, supported by the
 ## Step 5B evidence, 17 December 2026
 
 The previous 91/100 and 91/92 figures were weighted implementation estimates. The old smoke test explicitly accepted placeholders. It did not verify that signed users could operate each feature through the sidebar. We retain the original weights and award no extra points for mounting existing workflows. The current browser measure is 47 passed role/route combinations across 26 distinct signed paths (15 Admin, 10 ordinary Employee, plus the scoped team-approvals path). Each combination was navigated, reloaded and checked at desktop and mobile widths in both themes. See STEP_5B_QA.md for covered actions, conditions and external blockers. A loaded screen and a verified representative workflow do not certify every PRD field or policy. Production gates remain 0/5.
+
+
+## 17 December review · Step 5C
+
+Use [the timestamped matrix](LEADERSHIP_REVIEW_17_DEC_2026.md) and [case results](MANUAL_TESTING_GUIDE_5C.md) for current evidence. Signed lifecycle and dashboard drill-downs VERIFIED THROUGH UI. Exhaustive non-lifecycle selector verification and consolidated leave management PARTIALLY IMPLEMENTED. Password lifecycle, RM creation scope and Admin fallback BLOCKED BY DECISION. Earlier scores do not represent release readiness.

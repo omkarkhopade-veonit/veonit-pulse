@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "demo:seed": "node scripts/demo-seed.mjs",
+    "demo": "vite --mode demo --host 127.0.0.1 --port 5280 --strictPort",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",

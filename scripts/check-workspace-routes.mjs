@@ -4,6 +4,7 @@ import {chromium} from 'playwright-core'
 import {SignJWT} from 'jose'
 
 const origin=process.argv[2]
+assert(!origin.endsWith(':5280'),'Use the regression server')
 assert(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
 const key=(await readFile('.dev.vars','utf8')).match(/^PULSE_FIXTURE_KEY="([a-f0-9]{64})"$/m)?.[1]
 assert(key)
@@ -64,7 +65,7 @@ try{
   if(user==='employee'){
    const title='Workflow review '+crypto.randomUUID().slice(0,8)
    await administrator.goto('/admin/onboarding')
-   await administrator.getByLabel('Checklist employee ID').fill('2')
+   await administrator.getByLabel('Checklist employee').selectOption('2')
    await administrator.getByLabel('Checklist requirement',{exact:true}).fill(title)
    await administrator.getByRole('button',{name:'Assign requirement'}).click()
    await administrator.getByText('Saved',{exact:true}).waitFor()

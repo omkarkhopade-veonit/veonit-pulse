@@ -1,3 +1,4 @@
+import {Reference} from './reference'
 import {RecordQueue} from './record-queue'
 import {useEffect,useState} from 'react'
 type Row={id:number;name?:string;kind:string;start:string;end:string;days:number;state:string;reason:string;decision_note:string|null}
@@ -37,18 +38,18 @@ export function Leave({admin,view='all',review=true}:{admin:boolean;view?:'all'|
  <details><summary>My PTO journal</summary>{data.journal.map(j=><p key={j.request_id+j.state}>Request {j.request_id} {j.state}: reserved {j.reserved_delta}, used {j.used_delta}</p>)}</details>
  </>}{admin&&view!=='approvals'&&<details><summary>{view==='holidays'?'Configure annual calendars':view==='leaves'?'Manage annual grants':'Configure annual calendars and grants'}</summary>
  {view!=='leaves'&&<>
- <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/calendar',{customerId:Number(f.get('customer')),year,workingDays:f.getAll('days').map(Number)})}}><label>Calendar owner customer ID<input type="number" required name="customer"/></label><fieldset><legend>Working days for {year}</legend>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((s,i)=><label key={s}><input type="checkbox" name="days" value={i}/>{s}</label>)}</fieldset><button>Create annual calendar</button></form>
+ <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/calendar',{customerId:Number(f.get('customer')),year,workingDays:f.getAll('days').map(Number)})}}><Reference name="customer" kind="customer" label="Calendar owner customer" required/><fieldset><legend>Working days for {year}</legend>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((s,i)=><label key={s}><input type="checkbox" name="days" value={i}/>{s}</label>)}</fieldset><button>Create annual calendar</button></form>
  <details><summary>Calendar revision history</summary>{calendarHistory.map(r=><p key={r.name+r.revision}>{r.name} v{r.revision} / {(JSON.parse(r.working_days) as number[]).map(i=>['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][i]).join(', ')} / {r.recorded_at??'Baseline date unavailable'} / {r.actor??'Author unavailable'}</p>)}</details>
  {calendars.map(c=><form key={year+'-'+c.customer_id+'-'+c.revision} onSubmit={e=>{
    e.preventDefault();void save('/calendar',{customerId:c.customer_id,revision:c.revision,year,workingDays:new FormData(e.currentTarget).getAll('days').map(Number)},'PATCH')
  }}><fieldset><legend>{c.name} working week for {year}</legend>{['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((day,i)=><label key={day}>
  <input name="days" type="checkbox" defaultChecked={JSON.parse(c.working_days).includes(i)} value={i}/>{day}</label>)}</fieldset><button>Update calendar</button></form>)}
  </>}{view!=='holidays'&&<>
- <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/grant',{employeeId:Number(f.get('employee')),days:Number(f.get('days')),year})}}><label>Grant employee ID<input type="number" required name="employee"/></label><label>Annual PTO days<input type="number" required min="0" max="366" name="days"/></label><button>Record annual grant</button></form>
+ <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/grant',{employeeId:Number(f.get('employee')),days:Number(f.get('days')),year})}}><Reference name="employee" kind="employee" label="Grant employee" required/><label>Annual PTO days<input type="number" required min="0" max="366" name="days"/></label><button>Record annual grant</button></form>
  <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void save('/adjustment',{employeeId:Number(f.get('employee')),year,previousDays:Number(f.get('previous')),days:Number(f.get('days')),reason:f.get('reason')})}}>
- <label>Adjustment employee ID<input required type="number" min="1" name="employee"/></label><label>Current entitlement<input required type="number" min="0" name="previous"/></label>
+ <Reference name="employee" kind="employee" label="Adjustment employee" required/><label>Current entitlement<input required type="number" min="0" name="previous"/></label>
  <label>Revised entitlement<input required type="number" min="0" max="366" name="days"/></label><label>Adjustment reason<input required maxLength={300} name="reason"/></label>
- <button>Adjust synthetic entitlement</button></form></>}</details>}
+ <button>Adjust entitlement</button></form></>}</details>}
  {(view==='all'||view==='holidays')&&<><h3>Applicable holidays</h3>{!data.holidays.length&&<p>No applicable holidays for this year.</p>}{data.holidays.map(h=><p key={h.day}>{h.day} · {h.name}</p>)}
- {admin&&<form onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));void save('/holiday',{...v,customerId:Number(v.customerId)})}}><label>Calendar customer ID<input required name="customerId" type="number"/></label><label>Holiday date<input type="date" name="day" required/></label><label>Holiday name<input required name="name"/></label><button>Publish holiday</button></form>}</>}</>}</section>
+ {admin&&<form onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));void save('/holiday',{...v,customerId:Number(v.customerId)})}}><Reference name="customerId" kind="customer" label="Calendar customer" required/><label>Holiday date<input type="date" name="day" required/></label><label>Holiday name<input required name="name"/></label><button>Publish holiday</button></form>}</>}</>}</section>
 }

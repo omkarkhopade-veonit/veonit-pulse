@@ -12,28 +12,32 @@ if(identity==='init'){
  if(!Object.hasOwn(accounts,identity)||new URL(origin).origin!==origin||new URL(origin).hostname!=='127.0.0.1')throw Error('Use admin, employee, alternate or leadership and a loopback origin')
  const key=(await readFile(file,'utf8')).match(/^PULSE_FIXTURE_KEY="([a-f0-9]{64})"$/m)?.[1]
  if(!key)throw Error('Local fixture key unavailable')
- const token=await new SignJWT({email:accounts[identity]}).setProtectedHeader({alg:'HS256'}).setIssuer('pulse-local-fixture').setAudience('loopback').setExpirationTime('10m').sign(new TextEncoder().encode(key))
+ const token=await new SignJWT({email:accounts[identity]}).setProtectedHeader({alg:'HS256'}).setIssuer('pulse-local-fixture').setAudience('loopback').setExpirationTime(process.argv.includes('--demo')?'60m':'10m').sign(new TextEncoder().encode(key))
  const smoke=process.argv.includes('--check')
+ if(smoke&&new URL(origin).port==='5280')throw Error('Use the regression server')
  const browser=await chromium.launch({channel:'msedge',headless:smoke})
  try{
  const context=await browser.newContext()
  await context.addCookies([{name:'pulse_fixture',value:token,url:origin,httpOnly:true,sameSite:'Strict'}])
  const page=await context.newPage()
  await page.goto(origin+(smoke?'/account':'/login'))
- await page.getByRole('heading',{name:'Welcome, '+({admin:'Sample Administrator',employee:'Sample Employee',leadership:'Sample Leadership',alternate:'Sample Alternate Manager'}[identity])}).waitFor()
+ await page.getByRole('heading',{name:!smoke?/Welcome, |Workforce overview/:'Welcome, '+({admin:'Sample Administrator',employee:'Sample Employee',leadership:'Sample Leadership',alternate:'Sample Alternate Manager'}[identity])}).waitFor()
  if(smoke){
  const result=await context.request.get(origin+'/api/v1/workforce/departments')
  if(result.status()!==(identity==='admin'?200:403))throw Error('Incorrect access scope')
  if(identity==='admin'){const name='QA '+randomBytes(4).toString('hex');await page.getByLabel('Department name').fill(name);await page.getByRole('button',{name:'Add department'}).click();await page.getByText(name,{exact:true}).waitFor();await page.reload();await page.getByText(name,{exact:true}).waitFor()}
  if(identity==='admin'){
  const id='TEST-'+randomBytes(4).toString('hex'),email=id.toLowerCase()+'@example.invalid'
- const payload={name:'Synthetic QA employee',number:id,email,departmentId:1,locationId:1,managerId:1}
  const endpoint=origin+'/api/v1/workforce/employees'
+ const payload={name:'Synthetic QA employee',number:id,email,departmentId:1,locationId:1,managerId:1}
  const invalid=await context.request.post(endpoint,{data:{...payload,managerId:999999}})
  if(invalid.status()!==400)throw Error('Invalid RM was accepted')
- for(const [field,value] of Object.entries(payload))await page.locator('form').filter({has:page.getByRole('button',{name:'Create employee',exact:true})}).locator('input[name="'+field+'"]').fill(String(value))
+ await page.getByRole('button',{name:'Add Employee'}).click()
+ const dialog=page.getByRole('dialog')
+ for(const [field,value] of Object.entries({first:'Synthetic',last:'QA employee',number:id,email}))await dialog.locator('input[name="'+field+'"]').fill(value)
+ for(const name of ['departmentId','locationId','managerId'])await dialog.locator('select[name="'+name+'"]').selectOption('1')
  await page.getByRole('button',{name:'Create employee'}).click()
- await page.getByText('Employee created. Invitation queued locally.').waitFor()
+ await page.getByText('Employee created. Invitation pending.').waitFor()
  await page.reload();await page.getByLabel('Search employees').fill(id);await page.getByRole('row').filter({hasText:id}).waitFor()
  const duplicate=await context.request.post(endpoint,{data:payload})
  if(duplicate.status()!==400)throw Error('Duplicate accepted')

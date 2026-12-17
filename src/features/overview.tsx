@@ -1,3 +1,4 @@
+import {Clock,CalendarDays,ListTodo,Palmtree} from 'lucide-react'
 import {moduleHref} from '@/config/navigation'
 import type {Workspace} from '@/config/navigation'
 import {RecordQueue} from './record-queue'
@@ -12,14 +13,19 @@ export function Overview({workspace}:{workspace?:Workspace}){
  if(!data)return <p role="status">Loading overview…</p>
  const {personal,admin}=data
  const taskRow=(row:Data['personal']['tasks'][number],i:number)=><p key={i}><a href={moduleHref(workspace,row.target)}>{row.title}</a> {row.detail}</p>
- return <div className="my-4 grid gap-4"> {admin&&<div className="two-col"><Panel title="Active workforce"><Facts rows={[[ 'Total employees',admin.workforce.reduce((n,r)=>n+r.count,0)],...admin.workforce.map(r=>[r.category,r.count] as const)]}/></Panel><Panel title="Department distribution"><Facts rows={admin.departments.map(r=>[r.name,r.count])}/></Panel><Panel title="Operational monitoring"><Facts rows={[[ 'New joiners (last 30 days)',admin.queues.joiners],['Missing mandatory timesheets (previous week)',admin.queues.overdue],['Open checklist items',admin.queues.openChecklist],['Pending leave',admin.queues.pendingLeave],['Submitted timesheets',admin.queues.pendingTime],['Queued invitations',admin.queues.invitations]]}/></Panel></div>}<div className="account-metrics"><Panel title="Available PTO"><strong>{personal.balances.available===null?'Entitlement pending':personal.balances.available+' days'}</strong></Panel>
- <Panel title="Pending leave"><strong>{personal.pendingLeave.count}</strong></Panel>
- <Panel title="Recorded this week"><strong>{Number((personal.balances.minutes/60).toFixed(2))} hours</strong></Panel></div>
+ return <div className="my-4 grid gap-4"> {admin&&<div className="two-col"><Panel title="Active workforce"><Facts rows={[[ 'Total employees',admin.workforce.reduce((n,r)=>n+r.count,0)],...admin.workforce.map(r=>[r.category,r.count] as const)]}/></Panel><Panel title="Department distribution"><Facts rows={admin.departments.map(r=>[r.name,r.count])}/></Panel><Panel title="Operational monitoring"><Facts rows={[[ 'New joiners (last 30 days)',admin.queues.joiners],['Missing mandatory timesheets (previous week)',admin.queues.overdue],['Open checklist items',admin.queues.openChecklist],['Pending leave',admin.queues.pendingLeave],['Submitted timesheets',admin.queues.pendingTime],['Queued invitations',admin.queues.invitations]]}/></Panel></div>}<div className="watch personal">
+ <a className="panel" href="/employee/leaves"><Palmtree/><strong>{personal.balances.available===null?'Pending':personal.balances.available+' days'}</strong>Paid Leave Balance</a>
+ <a className="panel" href="/employee/leaves"><CalendarDays/><strong>{personal.pendingLeave.count}</strong>Leave Requests Awaiting Approval</a>
+ <a className="panel" href="/employee/timesheets"><Clock/><strong>{Number((personal.balances.minutes/60).toFixed(2))}</strong>Hours Logged This Week</a>
+ <a className="panel" href="#tasks"><ListTodo/><strong>{personal.tasks.length}</strong>Pending Tasks</a>
+ </div><div className="summary-grid" id="tasks">
  <Panel title={'Pending tasks ('+personal.tasks.length+')'}>{personal.tasks.length?<>{personal.tasks.slice(0,5).map(taskRow)}{personal.tasks.length>5&&<details><summary>Show {personal.tasks.length-5} more tasks</summary>{personal.tasks.slice(5).map(taskRow)}</details>}</>:<p>No outstanding actions.</p>}</Panel>
  <Panel title="Current allocation"><Facts rows={[[ 'Project',personal.allocation?.project??'Unassigned'],['Customer',personal.allocation?.customer??'Unassigned'],
  ['Assignment manager',personal.allocation?.manager??'Unassigned'],['Organizational reporting manager',personal.manager?.name??'Unassigned']]}/></Panel>
  <Panel title="Upcoming holidays">{personal.holidays.length?<Facts rows={personal.holidays.map(h=>[h.day,h.name])}/>:<p>No upcoming holidays for your assignments</p>}</Panel>
- <Panel title="Recent announcements">{personal.announcements.length?personal.announcements.map((n,i)=><p key={i}>{n.starts} ? <a href={moduleHref(workspace,'company-publications')}>{n.title}</a></p>):<p>No current announcements</p>}</Panel>
+ <Panel title="Recent announcements">{personal.announcements.length?personal.announcements.map((n,i)=><p key={i}>{n.starts} / <a href={moduleHref(workspace,'company-publications')}>{n.title}</a></p>):<p>No current announcements</p>}</Panel>
+ </div>
+ <nav className="quick-actions"><a href="/employee/timesheets">Log time</a><a href="/employee/leaves">Request leave</a><a href="/employee/documents">Upload documents</a><a href="/employee/policies">Company policies</a></nav>
  <details><summary>Workflow history</summary><RecordQueue<{id:number;module:string;record_id:number;action:string;queue_date:string}>
  endpoint="/api/v1/workforce/overview/history" title="Workflow events" initialSort="newest" revision={historyRevision}
  render={entry=><p>{entry.queue_date} UTC / {entry.action} / <a href={moduleHref(workspace,entry.module)}>Open module</a></p>}/>
