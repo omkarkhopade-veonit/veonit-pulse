@@ -10,3 +10,7 @@ The restricted QA owner still needs an agreed grant-administration matrix, appro
 ## Step 5 decisions awaiting owners
 
 HR and Security must name grant administrators for each role, reviewer permission and Leadership department scope. Specify eligible targets, self-assignment restrictions, cross-department authority, revocation, expiry, emergency access and required audit review. Existing Admin status alone confers no grant-management authority. Reporting owners should confirm the current-department convention, time horizon and date basis for each operational report. See PRODUCTION_INTEGRATION_READINESS.md for integration owners and evidence.
+
+## Step 5E review items
+
+HR and Leadership need to define probation, carryover, proration, exceptional leave and whether holidays or leave change weekly targets. Operations must decide who approves a week involving multiple managers, who covers an absent approver, and whether standalone project contract dates or policy categories are required. Preserve the existing submission block, assigned RM and scoped leave authority. Do not assume an Admin override. Confirm whether an archived calendar date needs restoration, whether designation and technology require controlled catalogs, and whether policy reads require formal acknowledgement. Identity and security owners must resolve the outstanding credential approach before any live onboarding.

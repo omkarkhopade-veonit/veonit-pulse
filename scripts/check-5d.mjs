@@ -9,7 +9,8 @@ import assert from 'node:assert/strict'
 const origin='http://127.0.0.1:5281'
 const root='.wrangler/pulse-lifecycle/v3/d1/miniflare-D1DatabaseObject/'
 const db=new DatabaseSync(root+readdirSync(root).find(n=>/^[\da-f]{64}\.sqlite$/.test(n)),{readOnly:true})
-const evidence='docs/ui-review/phase-1-step-5d/'
+const extended=process.env.PULSE_5E==='1'
+const evidence=extended?'docs/ui-review/phase-1-step-5e/':'.wrangler/check-5d/'
 mkdirSync(evidence,{recursive:true})
 const key=readFileSync('.dev.vars','utf8').match(/PULSE_FIXTURE_KEY="([a-f0-9]{64})"/)[1]
 const browser=await chromium.launch({channel:'msedge'})
@@ -51,6 +52,11 @@ console.log('QA',number)
 let last
 try{
  const a=last=await login('admin')
+ if(extended&&process.argv[3]==='--verify'){
+ const {verify}=await import('./verify-5e.mjs')
+ await verify({a,employee,one,db,number,nav,fill,click,row,see,shot,origin,login,choose,field,waitPost})
+ assert.deepEqual(errors,[])
+ }else{
  const dlg=a.getByRole('dialog')
  const counts=()=>db.prepare("SELECT allocation,count(*) n FROM workforce_directory WHERE active AND number<>? GROUP BY allocation ORDER BY allocation").all(number)
  const before=counts()
@@ -65,6 +71,7 @@ try{
  await click(a,'Add Employee')
  for(const [key,value] of Object.entries({first:'Diya',last:'Kulkarni',number,email:email+'@example.invalid',phone:'555-0112',designation:'Software Engineer',specialty:'Software Development',joined:'2026-12-01'}))await dlg.locator('[name="'+key+'"]').fill(value)
  for(const [name,label] of Object.entries({departmentId:'Software Engineering',locationId:'Pune',managerId:'Karan Mehta · VN-104'}))await dlg.locator('select[name="'+name+'"]').selectOption({label})
+ if(extended)await shot(a,'employee-creation')
  await click(a,'Create employee')
  await see(a,'Employee created. Invitation pending.')
  await row(a).waitFor()
@@ -225,6 +232,27 @@ try{
  const api=origin+'/api/v1/workforce'
  assert.equal((await rm.request.get(api+'/documents/'+doc().id+'/download')).status(),404)
  const assignment=()=>one('SELECT * FROM assignments WHERE employeeId=?',id)
+ if(extended){
+ const customer='Konkan Transit '+number,project='Fleet scheduling '+number
+ await nav(a,'Customers')
+ if(!one('SELECT id FROM customers WHERE name=?',customer)){
+ await fill(a,'Customer legal name',customer)
+ await waitPost(a,'Create customer','/customers',201)
+ }
+ await fill(a,'Search customers, projects or people',customer)
+ await a.locator('.flow-grid').getByText(customer,{exact:false}).first().waitFor()
+ await shot(a,'customers')
+ await nav(a,'Projects')
+ if(!one('SELECT id FROM projects WHERE name=?',project)){
+ await choose(a,'Project customer',customer)
+ await fill(a,'Project name',project)
+ await waitPost(a,'Create project','/projects',201)
+ }
+ assert(one('SELECT p.id FROM projects p JOIN customers c ON p.customerId=c.id WHERE p.name=? AND c.name=?',project,customer))
+ await fill(a,'Search customers, projects or people',project)
+ await a.locator('.flow-grid').getByText(new RegExp(customer)).first().waitFor()
+ await shot(a,'projects')
+ }
  await nav(a,'Allocations')
  if(!assignment()){
  await choose(a,'Assign employee','Diya Kulkarni · '+number)
@@ -233,10 +261,16 @@ try{
  await fill(a,'Effective start','2026-12-01')
  await waitPost(a,'Assign project','/assign',201)
  }
+ if(extended){
+ await fill(a,'Search assignment history',number)
+ await a.locator('article').filter({hasText:number}).waitFor()
+ await shot(a,'allocations')
+ }
  await nav(e,'My allocation')
  await e.getByText(/Route Planner/).first().waitFor()
  await nav(e,'Holidays')
- await e.getByText(/Christmas Day/).waitFor()
+ await e.locator('.month .entry').getByText(/Christmas Day/).waitFor()
+ if(extended)await shot(e,'holidays')
  await nav(a,'Leave requests')
  if(!one('SELECT * FROM pto_grants WHERE employee_id=?',id)){
  await a.getByText('Manage annual grants').click()
@@ -298,13 +332,43 @@ try{
  await e.getByText(/2400 target minutes/).waitFor()
  if(!sheet()){
  for(const day of ['07','08','09','10','11'])await fill(e,'2026-12-'+day+' billable','480')
+ if(extended){
+ await waitPost(e,'Save draft','/time',200)
+ assert.equal(sheet().state,'draft')
+ await e.reload()
+ await fill(e,'Week starting (Monday)','2026-12-07')
+ await e.getByText(/draft · 2400/).waitFor()
+ assert.equal(await field(e,'2026-12-07 billable').inputValue(),'480')
+ await e.locator('h1').first().scrollIntoViewIfNeeded();await shot(e,'draft')
+ }
+ }
+ if(sheet()?.state==='draft'||!sheet())await waitPost(e,'Submit week','/time',200)
+ if(extended&&sheet().state==='submitted'&&sheet().revision<=2){
+ last=rm
+ await nav(rm,'Team approvals')
+ await rm.reload()
+ const review=rm.locator('form').filter({hasText:'Diya Kulkarni'}).filter({hasText:'2026-12-07'}).first()
+ await fill(review,'Review feedback','Please include activity details')
+ await review.evaluate(el=>el.scrollIntoView({block:'center'}));await shot(rm,'time-review')
+ await waitPost(rm,'Return for correction','/decision',200,review)
+ assert.equal(sheet().state,'returned')
+ }
+ if(extended&&sheet().state==='returned'){
+ last=e
+ await e.reload()
+ await fill(e,'Week starting (Monday)','2026-12-07')
+ await e.getByText(/Manager feedback · Please include/).waitFor()
+ await fill(e,'2026-12-07 note','Route optimisation')
  await waitPost(e,'Submit week','/time',200)
+ assert.equal(sheet().state,'submitted')
+ assert.match(sheet().lines,/Route optimisation/)
  }
  await e.getByText(/(submitted|approved) · 2400/).waitFor()
  await e.locator('main h1').scrollIntoViewIfNeeded()
  await shot(e,'16-employee-timesheet')
  if(sheet().state==='submitted'){
  last=rm
+ await nav(rm,'Team approvals')
  await rm.reload()
  const form=rm.locator('form').filter({hasText:'Diya Kulkarni'}).filter({hasText:'2026-12-07'})
  await waitPost(rm,'Approve','/decision',200,form.first())
@@ -315,6 +379,60 @@ try{
  await e.getByText(/approved · 2400/).waitFor()
  assert(await field(e,'2026-12-07 billable').isDisabled())
  assert.equal(await button(e,'Submit week').count(),0)
+ if(extended){
+ const leader=await login('leadership')
+ await nav(leader,'Team approvals')
+ await see(leader,'Team overview')
+ await shot(leader,'leadership')
+ const summary=async page=>{const response=await page.request.get(api+'/team');assert.equal(response.status(),200);return response.json()}
+ const scoped=await summary(leader)
+ assert.equal(scoped.people.length,0)
+ assert.deepEqual(scoped.units.map(x=>x.name),db.prepare('SELECT d.name FROM leadership_leave_scope s JOIN departments d ON d.id=s.department WHERE s.leader=3 ORDER BY d.name').all().map(x=>x.name))
+ const team=await summary(rm)
+ assert.equal(team.units.length,0)
+ assert(team.people.some(p=>p.number===number))
+ for(const person of team.people)assert(one("SELECT 1 FROM employees e WHERE number=? AND (EXISTS(SELECT 1 FROM reporting_lines WHERE employee_id=e.id AND manager_id=4) OR EXISTS(SELECT 1 FROM assignments WHERE employeeId=e.id AND managerId=4 AND date('now') BETWEEN start AND coalesce(end,date('now'))))",person.number))
+ assert.equal((await e.request.get(api+'/team')).status(),403)
+ for(const [name,title] of [['Announcements','Transit briefing '+number],['Company policies','Travel guidance '+number]]){
+ last=a
+ await nav(a,name)
+ if(!one('SELECT id FROM publications WHERE title=?',title)){
+ await fill(a,'Publication title',title)
+ await fill(a,'Publication text','Coordinate travel arrangements through the operations desk.')
+ await fill(a,'Publish from','2026-12-01')
+ await waitPost(a,'Save draft','/publications',201)
+ }
+ const card=p=>p.locator('article').filter({hasText:title})
+ await fill(a,'Search policy and announcement library',title)
+ if(one('SELECT state FROM publications WHERE title=?',title).state==='draft')await waitPost(a,'Publish','/state',200,card(a))
+ assert(one('SELECT 1 FROM current_publications WHERE title=?',title))
+ last=e
+ await nav(e,name)
+ await fill(e,'Search policy and announcement library',title)
+ await card(e).waitFor()
+ await shot(e,name==='Announcements'?'announcement':'policy')
+ if(name==='Company policies'){
+ const [download]=await Promise.all([e.waitForEvent('download'),card(e).getByText('Download policy').click()])
+ assert.match(readFileSync(await download.path(),'utf8'),/Coordinate travel/)
+ }
+ }
+ const inbox=e.getByRole('dialog',{name:'Notifications'})
+ await e.locator('.pulse-bell').click()
+ await inbox.getByText('HR verified your document.').waitFor()
+ await inbox.getByText(/New announcement · Transit briefing/).first().waitFor()
+ await shot(e,'inbox')
+ await button(inbox,'Mark as read').first().click()
+ await inbox.getByText(/UTC · Read/).first().waitFor()
+ await waitPost(e,'Mark all updates as read','/read-all',200,inbox)
+ await e.reload()
+ await e.locator('.pulse-bell').click()
+ await inbox.getByText(/0 unread workflow/).waitFor()
+ assert.equal(one('SELECT count(*) n FROM notifications WHERE recipient=? AND read_at IS NULL',id).n,0)
+ await click(inbox,'Close')
+ await nav(a,'Settings')
+ await see(a,'My permissions')
+ await shot(a,'settings')
+ }
  last=a
  await nav(a,'Reports')
  await a.getByText('Operational reports',{exact:true}).click()
@@ -323,15 +441,31 @@ try{
  await choose(report,'employee','Diya Kulkarni · '+number)
  await click(report,'Apply filters')
  await report.getByText('2 records / total 2').waitFor()
+ if(extended){
+ const [csv]=await Promise.all([a.waitForEvent('download'),report.getByText('Export filtered report').click()])
+ const lines=readFileSync(await csv.path(),'utf8').trim().split(/\r?\n/).slice(1)
+ assert.equal(lines.length,2)
+ assert(lines.every(line=>line.includes(number)))
+ assert(lines.some(l=>l.includes('approved'))&&lines.some(l=>l.includes('rejected')))
+ await report.scrollIntoViewIfNeeded()
+ await shot(a,'reports')
+ }
  await a.getByText('Recent audit events',{exact:true}).click()
  await fill(a,'Search audit history',number)
  await a.getByText(/leave.approved/).first().waitFor()
+ if(extended){await a.locator('.audit-item').first().evaluate(el=>el.scrollIntoView({block:'center'}));await shot(a,'audit')}
  await nav(a,'Allocations')
  if(!assignment().end){
  await fill(a,'Search assignment history',number)
  const open=a.locator('article').filter({hasText:number})
  await fill(open,'Relief date','2026-12-15')
  await waitPost(a,'Relieve assignment','/relieve',200,open)
+ }
+ if(extended){
+ await fill(a,'Search assignment history',number)
+ const history=a.locator('article').filter({hasText:number})
+ await history.scrollIntoViewIfNeeded()
+ await shot(a,'history')
  }
  await nav(a,'Employees')
  await fill(a,'Search employees',number)
@@ -359,5 +493,6 @@ try{
  assert.equal(one('PRAGMA foreign_key_check'),undefined)
  assert.deepEqual(errors,[])
  console.log('PASS',number,baseline)
+ }
 } catch(err){if(last)console.log((await last.locator('main').innerText()).slice(0,600));throw err}
 finally{db.close();await browser.close()}

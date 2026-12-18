@@ -42,6 +42,22 @@ export function onboarding(database:()=>D1Database){
  db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'contact.updated',? WHERE changes()=1").bind(id,id)])
  if(!r.meta.changes)throw invalid();res.json({success:true})
  })
+ router.get('/notifications',async(_req,res)=>{
+ const id=res.locals.person.id,db=database()
+ const [items,counts,news]=await db.batch<Record<string,unknown>>([
+ db.prepare('SELECT id,message,module,created_at,read_at FROM notifications WHERE recipient=? ORDER BY id DESC LIMIT 30').bind(id),
+ db.prepare('SELECT count(*) unread FROM notifications WHERE recipient=? AND read_at IS NULL').bind(id),
+ db.prepare(`SELECT title,count(*) OVER() total FROM current_publications p WHERE kind='announcement'
+ AND (department_id IS NULL OR department_id=(SELECT departmentId FROM employees WHERE id=?1))
+ AND NOT EXISTS(SELECT 1 FROM publication_receipts WHERE publication_id=p.id AND employee_id=?1)
+ ORDER BY starts DESC,id DESC LIMIT 3`).bind(id)])
+ res.json({items:items.results,unread:counts.results[0]?.unread,news:res.locals.admin?[]:news.results})
+ })
+ router.post('/notifications/read-all',async(req,res)=>{
+ const through=z.number().int().positive().parse(req.body.through)
+ await auditedWrite(database(),res,'notifications/read-all',database().prepare('UPDATE notifications SET read_at=CURRENT_TIMESTAMP WHERE recipient=? AND id<=? AND read_at IS NULL').bind(res.locals.person.id,through))
+ res.json({success:true})
+ })
  router.post('/notifications/:id/read',async(req,res)=>{const r=await auditedWrite(database(),res,'notification/'+req.params.id,database().prepare('UPDATE notifications SET read_at=coalesce(read_at,CURRENT_TIMESTAMP) WHERE id=? AND recipient=?').bind(req.params.id,res.locals.person.id));if(!r.meta.changes)throw new AppError(404,'NOT_FOUND','Notification unavailable');res.json({success:true})})
  router.post('/tasks/:id/submit',async(req,res)=>{
    const db=database(),actor=res.locals.person.id

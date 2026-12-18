@@ -113,3 +113,7 @@ Passed Worker type generation, strict TS, lint, build, 16 Vitest cases, five doc
 ## 17 December 2026 · Step 5D
 
 See PHASE_1_STEP_5D_PROGRESS.md for the signed lifecycle, regression evidence, retries and limitations. D516352125 completed the same-employee scenario on isolated D1/R2. Both versions had bound synthetic scan results. HR verified only version two. Leave journal net reserved 0 and used 1. Approved timesheet locked. Inactive identity denied. Workforce returned to 12. Presentation data remained isolated. No new migration or production rollout.
+
+## 18 December 2026 · Step 5E
+
+See [checkpoint and exact results](PHASE_1_STEP_5E_PROGRESS.md) and [48-case matrix](STEP_5E_REQUIREMENTS_MATRIX.md). Local develop work from 2c61968 through additive migration 0032. Admin, Employee and scoped teams tested with signed Edge sessions and local D1/R2. Presentation baseline preserved. Built preview rejected test identities. Four moderate development dependency entries remain. Await independent QA and stakeholder decisions before proceeding.

@@ -1,19 +1,20 @@
-import {Journey} from './journey'
-import {WorkforceSummary} from './workforce-summary'
-import {Departments} from './departments'
-import {useEffect,useState} from 'react'
-import {Navigate,useParams} from 'react-router'
+const Team=lazy(()=>import('./team').then(m=>({default:m.Team})))
+const Journey=lazy(()=>import('./journey').then(m=>({default:m.Journey})))
+const WorkforceSummary=lazy(()=>import('./workforce-summary').then(m=>({default:m.WorkforceSummary})))
+const Departments=lazy(()=>import('./departments').then(m=>({default:m.Departments})))
+import {Suspense,lazy,useEffect,useState} from 'react'
+import {Link,Navigate,useParams} from 'react-router'
 import {AppShell,Brand} from '@/components/layout/app-shell'
 import {navigation,type Workspace} from '@/config/navigation'
-import {Administration} from './administration'
-import {Onboarding} from './onboarding'
-import {Documents} from './documents'
-import {Overview} from './overview'
-import {Leave} from './leave'
-import {WeeklyTime} from './time'
-import {Bulletins} from './bulletins'
-import {Operations} from './operations'
-import {Directory} from './directory'
+const Administration=lazy(()=>import('./administration').then(m=>({default:m.Administration})))
+const Onboarding=lazy(()=>import('./onboarding').then(m=>({default:m.Onboarding})))
+const Documents=lazy(()=>import('./documents').then(m=>({default:m.Documents})))
+const Overview=lazy(()=>import('./overview').then(m=>({default:m.Overview})))
+const Leave=lazy(()=>import('./leave').then(m=>({default:m.Leave})))
+const WeeklyTime=lazy(()=>import('./time').then(m=>({default:m.WeeklyTime})))
+const Bulletins=lazy(()=>import('./bulletins').then(m=>({default:m.Bulletins})))
+const Operations=lazy(()=>import('./operations').then(m=>({default:m.Operations})))
+const Directory=lazy(()=>import('./directory').then(m=>({default:m.Directory})))
 
 type Person={id:number;name:string;number:string;email:string}
 type Access={roles:{role:string}[];leaveDepartments:{name:string}[];documentReviewer:boolean;history:{event:string;createdAt:string;metadata:string}[]}
@@ -29,7 +30,7 @@ function Settings({access,admin}:{access:Access;admin:boolean}){
  <p>Leadership leave departments: {access.leaveDepartments.map(d=>d.name).join(', ')||'None'}</p>
  <p>Private document reviewer: {access.documentReviewer?'Assigned':'Unassigned'}</p>
  <details><summary>Recorded grant changes</summary>{access.history.length?access.history.map((h,i)=><p key={i}>{h.createdAt} UTC · {h.event} · {h.metadata}</p>):<p>No recorded changes.</p>}</details>
- {admin&&<Departments/>}
+ {admin&&<><nav className="pulse-links" aria-label="Configuration"><Link to="/admin/timesheets">Weekly target</Link><Link to="/admin/holidays">Calendars</Link><Link to="/admin/leaves">Annual grants</Link><Link to="/admin/onboarding">Checklist templates</Link><Link to="/admin/reports">Organization records</Link></nav><Departments/></>}
  <button onClick={logout}>Sign out</button><p role="alert">{error}</p></section>
 }
 export function FunctionalWorkspace({workspace}:{workspace:Workspace}){
@@ -68,11 +69,11 @@ export function FunctionalWorkspace({workspace}:{workspace:Workspace}){
    case 'customers':case 'projects':case 'reporting-managers':case 'allocation':case 'allocations':return <Operations admin={admin} view={slug}/>
    case 'leaves':case 'holidays':return <Leave admin={admin} view={slug} review={canReview}/>
    case 'timesheets':return <WeeklyTime admin={admin} review={rm}/>
-   case 'team-approvals':return <><Leave admin={false} view="approvals"/>{rm&&<WeeklyTime admin={false} approvalsOnly/>}</>
+   case 'team-approvals':return <><Team/><Leave admin={false} view="approvals"/>{rm&&<WeeklyTime admin={false} approvalsOnly/>}</>
    case 'announcements':case 'policies':return <Bulletins admin={admin} kind={slug==='policies'?'policy':'announcement'}/>
    case 'reports':return <Administration/>
    case 'settings':return <Settings access={access} admin={admin}/>
   }
  }
- return <AppShell workspace={workspace} person={person.name} approvals={canReview}><h1>{slug==='dashboard'&&admin?'Workforce overview':slug==='dashboard'?'Welcome, '+person.name:slug==='documents'&&!admin?'My Documents':slug==='leaves'&&admin?'Leave Management':item.label}</h1><div key={slug}>{module()}</div></AppShell>
+ return <AppShell workspace={workspace} person={person.name} approvals={canReview}><h1>{slug==='dashboard'&&admin?'Workforce overview':slug==='dashboard'?'Welcome, '+person.name:slug==='documents'&&!admin?'My Documents':slug==='leaves'&&admin?'Leave Management':item.label}</h1><Suspense key={slug} fallback={<p role="status">Opening module…</p>}><div>{module()}</div></Suspense></AppShell>
 }

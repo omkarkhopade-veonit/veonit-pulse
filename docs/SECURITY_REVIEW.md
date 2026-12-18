@@ -25,3 +25,11 @@ Role assignments, Leadership leave department scopes and designated document rev
 Authenticated writes and their audit triggers share a D1 transaction. Database-side changes can have unknown actor and request. Scanner records expose job, version and outcome. Quarantine, approval and digest checks remain mandatory. Download and review of clean fixtures are limited to loopback development. Older events retain missing fields. Authorized exports record row counts and resource identifiers before data leaves the Worker.
 
 Full npm audit reports four moderate findings along drizzle-kit, @esbuild-kit/esm-loader, @esbuild-kit/core-utils and nested esbuild. Runtime audit reports zero. The registry proposes a breaking move to drizzle-kit 0.18.1. Keep local development bound to loopback and track a compatible tooling release.
+
+## 5E · Local verification
+
+GET /api/v1/workforce/team requires the existing active identity and a current RM grant or a Leadership grant with explicit department scope. Roster projects require assignment supervision. Leadership receives scoped pending counts. No additional approval or private document permissions were introduced. The signed ordinary session received 403 on team, the RM received 404 on another person's private document and the inactive session received 401. The production preview rejected a signed development fixture with 401.
+
+Inbox updates bind the server identity. Bulk reads use the displayed upper ID and preserve prior timestamps. Current publications enforce dates, edition and audience. Text downloads and read receipts stay behind access checks. No email, external access or public object URL was added.
+
+Runtime npm audit reported zero. Full audit reported four moderate entries along one development dependency path through drizzle-kit, @esbuild-kit/esm-loader, @esbuild-kit/core-utils and esbuild. Keep development loopback-only. Review a compatible maintained Drizzle Kit release in isolation, compare generated migration SQL and rerun migrations, restore, audit and Worker tests. The forced fix proposes a breaking downgrade to 0.18.1. It was not applied. Wrangler reported an update and CLI migration notice. No tool migration was performed.

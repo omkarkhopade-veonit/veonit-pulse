@@ -6,7 +6,7 @@ import {AppError} from '../middleware/errors.ts'
 const id=z.number().int().positive()
 const name=z.string().trim().min(1).max(120)
 const input=z.strictObject({employeeId:id,projectId:id,managerId:id,start:z.iso.date()})
-const history=`SELECT a.id,e.number,e.name AS employee,p.name AS project,c.name AS customer,m.name AS manager,a.start,a.end,
+const history=`SELECT a.id,a.projectId,e.number,e.name AS employee,p.name AS project,c.name AS customer,m.name AS manager,a.start,a.end,
  CASE WHEN e.management THEN 'Management' WHEN c.internal THEN 'Internal' ELSE 'Billable' END classification
  FROM assignments a JOIN employees e ON e.id=a.employeeId JOIN projects p ON p.id=a.projectId JOIN customers c ON c.id=p.customerId JOIN employees m ON m.id=a.managerId`
 function rejected(){return new AppError(400,'VALIDATION_FAILED','Check the dates, employee, project and active internal manager. Relieve any existing assignment first.')}
@@ -21,22 +21,22 @@ export function operations(database:()=>D1Database){
  })
  router.get('/my-allocations',async(_req,res)=>res.json({data:(await database().prepare(history+' WHERE a.employeeId=? ORDER BY a.start DESC').bind(res.locals.person.id).all()).results}))
  router.use((_req,res,next)=>{if(res.locals.admin)return next();res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId})})
- router.get('/',async(_req,res)=>{
+ router.get('/',async(req,res)=>{
  const results=await database().batch([
- 'SELECT id,name,internal FROM customers WHERE archived=0 ORDER BY name','SELECT id,name,customerId FROM projects WHERE archived=0 ORDER BY name',
+ 'SELECT id,name,internal FROM customers WHERE archived=0 ORDER BY name',"SELECT p.id,p.name,p.customerId,EXISTS(SELECT 1 FROM calendars WHERE customer_id=p.customerId AND year=strftime('%Y','now')) calendar,coalesce((SELECT mandatory FROM project_timesheet_policy WHERE project_id=p.id AND effective_from<=date('now') ORDER BY effective_from DESC LIMIT 1),0) mandatory FROM projects p WHERE p.archived=0 ORDER BY name",
  'SELECT id,name,number FROM employees WHERE active=1 ORDER BY name',
  "SELECT e.id,e.name FROM employees e JOIN role_grants g ON e.id=g.employeeId WHERE e.active=1 AND g.role='rm' ORDER BY e.name",
- history+' ORDER BY a.start DESC,a.id DESC'
+ history+(req.query.current==='1'?" WHERE e.active AND date('now') BETWEEN a.start AND coalesce(a.end,'9999-12-31')":"")+' ORDER BY a.start DESC,a.id DESC'
  ].map(sql=>database().prepare(sql)))
  const [customers,projects,employees,managers,assignments]=results.map(r=>r.results)
  res.json({data:{customers,projects,employees,managers,assignments}})
  })
  router.post('/customers',async(req,res)=>{const v=z.strictObject({name}).safeParse(req.body);if(!v.success)throw rejected()
  const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO customers(name,internal) VALUES(?,0) ON CONFLICT(name) DO NOTHING').bind(v.data.name))
- if(!result.meta.changes)throw rejected();res.sendStatus(201)})
+ if(!result.meta.changes)throw new AppError(400,'VALIDATION_FAILED','A customer with that name already exists.');res.sendStatus(201)})
  router.post('/projects',async(req,res)=>{const v=z.strictObject({customerId:id,name}).safeParse(req.body);if(!v.success)throw rejected()
  const result=await auditedWrite(database(),res,null,database().prepare('INSERT INTO projects(name,customerId) SELECT ?,id FROM customers WHERE id=? AND archived=0 ON CONFLICT(customerId,name) DO NOTHING').bind(v.data.name,v.data.customerId))
- if(!result.meta.changes)throw rejected();res.sendStatus(201)})
+ if(!result.meta.changes)throw new AppError(400,'VALIDATION_FAILED','Choose an active customer and a unique project name.');res.sendStatus(201)})
  router.post('/timesheet-policy',async(req,res)=>{
  const v=z.strictObject({projectId:id,effectiveFrom:z.iso.date(),mandatory:z.enum(['required','optional'])}).safeParse(req.body)
  if(!v.success)throw rejected()

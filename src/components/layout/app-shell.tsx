@@ -1,3 +1,4 @@
+import {Inbox} from '@/features/inbox'
 import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { ChevronRight, Menu, PanelLeft } from 'lucide-react'
@@ -26,7 +27,7 @@ export function AppShell({workspace,person,approvals,children}:{workspace:Worksp
  <Button variant="ghost" size="icon" className="desktop-toggle" aria-label="Toggle sidebar" aria-expanded={!collapsed} onClick={()=>setCollapsed(!collapsed)}><PanelLeft/></Button>
  <Sheet open={open} onOpenChange={setOpen}><SheetTrigger asChild><Button variant="ghost" size="icon" className="mobile-toggle" aria-label="Open navigation"><Menu/></Button></SheetTrigger>
  <SheetContent side="left" aria-describedby={undefined} className="drawer"><SheetTitle className="sr-only">Workspace navigation</SheetTitle><Sidebar approvals={approvals} workspace={workspace} close={()=>setOpen(false)}/></SheetContent></Sheet>
- <div className="crumb"><span>{workspace}</span><ChevronRight size={13}/>{page}</div><div className="controls"><ThemeToggle/>
- <Link className="profile-link" to={'/'+workspace+'/settings'}>{person}</Link></div></header>
+ <div className="crumb"><span>{workspace}</span><ChevronRight size={13}/>{page}</div><div className="controls"><Inbox workspace={workspace} approvals={approvals}/><ThemeToggle/>
+ <Link className="profile-link" aria-label={person+" settings"} title={person} to={'/'+workspace+'/settings'}><span className="user-badge" aria-hidden="true" data-initials={person.split(" ").slice(0,2).map(s=>s[0]).join("").toUpperCase()}/><span>{person}</span></Link></div></header>
  <main id="content" tabIndex={-1} className="content live-account">{children}</main></div></div>
 }

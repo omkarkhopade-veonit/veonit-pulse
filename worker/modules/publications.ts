@@ -32,7 +32,7 @@ export function publications(database:()=>D1Database){
  if(!result.meta.changes)throw new AppError(404,'NOT_FOUND','Publication unavailable');res.sendStatus(200)
  })
  router.use((_req,res,next)=>{if(res.locals.admin)return next();res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId})})
- const editorlistSql=`SELECT p.*,p.starts queue_date,p.kind||' '||p.title||' '||p.state name,
+ const editorlistSql=`SELECT p.*,(SELECT count(*) FROM publication_receipts pr WHERE pr.publication_id=p.id) readers,p.starts queue_date,p.kind||' '||p.title||' '||p.state name,
  EXISTS(SELECT 1 FROM publications next WHERE next.previous_id=p.id) has_successor FROM publications p
  WHERE EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='admin')`
  for(const kind of ['policy','announcement'] as const)router.use('/editor-list/'+kind,recordQueue(database,`SELECT * FROM (${editorlistSql}) WHERE kind='${kind}'`))

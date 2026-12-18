@@ -28,3 +28,13 @@ GET /api/v1/workforce/overview uses authenticated identity. The four cards link 
 | My activity | Pending leave as above, applicable current publications without a receipt, and latest saved week with minutes and status. Informational. |
 
 Employee allocation uses the same inclusive dates. Holidays use the assignment on each holiday. Recent announcements respect dates and department. The demonstration seed contains dated December 2026 examples, so later sessions may show different results.
+
+## 5E · Reading the dashboards
+
+Earlier baseline examples describe the seeded QA store. On 18 December QA reconciled to 12 active (5 allocated, 2 available, 4 internal, 1 management). Presentation had 13 (5, 3, 4, 1). The extra record is preserved. Never use the rehearsal totals to override presentation data.
+
+- A bar compares headcount with the largest group. It does not measure utilization or contracted hours. A project link opens the active directory filtered by that project. Expand missing weeks to see who needs to submit.
+- Employee progress uses the saved target, then the latest effective Monday setting, then time_settings. Remaining hours stop at zero. The bar caps at the target while the actual logged total remains visible. It implies no overtime or leave deduction. Upcoming holidays show up to five dates applicable on each assignment day.
+- Team overview counts only pending leave in granted Leadership departments. RM cards count that manager's pending requests and submitted weeks for direct reports. The queue remains the decision surface.
+- The bell counts unread workflow messages and current unread employee announcements. It displays the latest 30 updates and up to three new announcements. Mark all updates as read covers personal workflow messages up to the displayed cutoff. Open the publication and use Mark as read separately. This is a receipt, not a signature.
+- The employee QA check showed 16 days available, one open request, zero hours and three tasks. Time and queue values change with the UTC date and new decisions.

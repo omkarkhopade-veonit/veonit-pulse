@@ -1,3 +1,4 @@
+import {Shortcuts} from './shortcuts'
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router'
 import {Users,UserRoundCheck,UserRoundSearch,Building2,BriefcaseBusiness,UserPlus,Files,CalendarClock} from 'lucide-react'
@@ -49,7 +50,7 @@ export function WorkforceSummary(){
  <button className="panel" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)} title="Required employee weeks still missing after Friday"><CalendarClock/><strong>{overdue}</strong>Pending Mandatory Timesheets<small>Current month · {expanded?'Hide':'View'} weeks</small></button>
  </div>
  {expanded&&<section className="panel"><h2>Missing submissions this month</h2>{data.weeks.length?<table><thead><tr><th>Employee</th><th>Week starting</th><th>Customer</th><th>Project</th></tr></thead><tbody>{data.weeks.map((w,i)=><tr key={i}><td data-field="Employee">{w.name} · {w.number}</td><td data-field="Week starting">{w.monday}</td><td data-field="Customer">{w.customer}</td><td data-field="Project">{w.project}</td></tr>)}</tbody></table>:<p>All required weeks submitted.</p>}</section>}
- <section className="panel"><h2>Current Project Allocation</h2>
+ <Shortcuts admin/><section className="panel"><h2>Current Project Allocation</h2>
  {data.projects.length?<table><thead><tr><th>Customer</th><th>Project</th><th>Reporting manager</th><th>Employees</th><th>Status</th><th>Directory</th></tr></thead>
  <tbody>{data.projects.map(p=><tr key={p.id}><td data-field="Customer">{p.customer}</td><td data-field="Project">{p.project}</td><td data-field="Reporting manager">{p.managers}</td><td data-field="Employees"><strong>{p.n}</strong></td><td data-field="Status"><span className="badge">Active</span></td><td data-field="Directory"><Link to={directory+'&project='+p.id}>View employees</Link></td></tr>)}</tbody></table>:<p>No current allocations</p>}</section>
  </div>

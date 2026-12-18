@@ -8,7 +8,7 @@ const request=z.strictObject({start:z.iso.date(),end:z.iso.date(),kind:z.enum(['
 const resolvedDates=`WITH RECURSIVE dates(day) AS (SELECT ? UNION ALL SELECT date(day,'+1 day') FROM dates WHERE day<?),
  resolved AS (SELECT d.day,a.managerId manager, CASE WHEN EXISTS(SELECT 1 FROM json_each(c.working_days) WHERE value=CAST(strftime('%w',d.day) AS INTEGER)) AND h.day IS NULL THEN 1 ELSE 0 END working
  FROM dates d JOIN assignments a ON a.employeeId=? AND d.day BETWEEN a.start AND coalesce(a.end,d.day) JOIN projects p ON p.id=a.projectId
- JOIN calendars c ON c.customer_id=p.customerId AND c.year=CAST(substr(d.day,1,4) AS INTEGER) LEFT JOIN holidays h ON h.customer_id=c.customer_id AND h.day=d.day
+ JOIN calendars c ON c.customer_id=p.customerId AND c.year=CAST(substr(d.day,1,4) AS INTEGER) LEFT JOIN effective_holidays h ON h.customer_id=c.customer_id AND h.day=d.day
  JOIN employees m ON m.id=a.managerId AND m.active=1 JOIN role_grants g ON g.employeeId=m.id AND g.role='rm')`
 export function leave(database:()=>D1Database){
  const router=Router()
@@ -40,7 +40,7 @@ export function leave(database:()=>D1Database){
  database().prepare('SELECT days FROM pto_grants WHERE employee_id=? AND year=?').bind(id,year),
  database().prepare('SELECT * FROM leave_requests WHERE employee_id=? AND substr(start,1,4)=? ORDER BY id DESC').bind(id,String(year)),
  database().prepare(`SELECT leave_requests.*,e.name FROM leave_requests JOIN employees e ON e.id=leave_requests.employee_id WHERE state='pending' AND ${canReview}`).bind(id),
- database().prepare('SELECT h.day,h.name FROM holidays h WHERE h.year=? AND EXISTS(SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId WHERE a.employeeId=? AND p.customerId=h.customer_id AND h.day BETWEEN a.start AND coalesce(a.end,h.day)) ORDER BY h.day').bind(year,id),
+ database().prepare('SELECT h.day,h.name,(SELECT name FROM customers WHERE id=h.customer_id) calendar FROM effective_holidays h WHERE h.year=? AND EXISTS(SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId WHERE a.employeeId=? AND p.customerId=h.customer_id AND h.day BETWEEN a.start AND coalesce(a.end,h.day)) ORDER BY h.day').bind(year,id),
  database().prepare("SELECT j.request_id,j.state,j.reserved_delta,j.used_delta FROM leave_journal j JOIN leave_requests l ON l.id=j.request_id WHERE l.employee_id=? AND substr(l.start,1,4)=? ORDER BY j.id DESC").bind(id,String(year)),
  database().prepare('SELECT previous_days,days,reason,created_at FROM pto_adjustments WHERE employee_id=? AND year=? ORDER BY id DESC').bind(id,year)])
  const total=(state:string)=>mine.results.reduce((n,x)=>n+(x.kind==='pto'&&x.state===state?Number(x.days):0),0)
@@ -82,7 +82,10 @@ export function leave(database:()=>D1Database){
    const rows=await database().prepare('SELECT c.customer_id,e.name,c.working_days,c.revision FROM calendars c JOIN customers e ON e.id=c.customer_id WHERE c.year=? ORDER BY e.name').bind(year.data).all()
    const history=await database().prepare(`SELECT c.name,h.revision,h.working_days,h.recorded_at,e.name actor FROM calendar_history h
    JOIN customers c ON c.id=h.customer_id LEFT JOIN employees e ON e.id=h.actor WHERE h.year=? ORDER BY c.name,h.revision DESC`).bind(year.data).all()
-   res.json({rows:rows.results,history:history.results})
+   const [holidays,changes]=await database().batch([
+ database().prepare('SELECT h.*,c.name calendar FROM effective_holidays h JOIN customers c ON c.id=h.customer_id WHERE h.year=? ORDER BY h.day,c.name').bind(year.data),
+ database().prepare('SELECT v.day,v.previous_name,v.new_name,v.recorded_at,c.name calendar FROM holiday_changes v JOIN customers c ON c.id=v.customer_id WHERE substr(v.day,1,4)=? ORDER BY v.id DESC').bind(String(year.data))])
+ res.json({rows:rows.results,history:history.results,holidays:holidays.results,changes:changes.results})
  })
  router.patch('/calendar',async(req,res)=>{
    if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
@@ -129,6 +132,19 @@ export function leave(database:()=>D1Database){
  db.prepare("INSERT INTO audit_events(actor_id,event,subject_id) SELECT ?,'pto.granted',? WHERE changes()=1").bind(res.locals.person.id,v.employeeId)])
  if(!r.meta.changes)throw invalid('Employee unavailable or annual grant exists')
  res.sendStatus(201)
+ })
+ router.patch('/holiday',async(req,res)=>{
+ if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
+ const input=z.strictObject({customerId:z.number().int().positive(),day:z.iso.date(),revision:z.number().int().nonnegative(),name:z.string().trim().min(1).max(100).nullable()}).safeParse(req.body)
+ if(!input.success)throw invalid('Select an existing holiday and enter a valid name.')
+ const x=input.data
+ const change=await auditedWrite(database(),res,null,database().prepare(`INSERT INTO holiday_changes(customer_id,day,previous_name,new_name,actor)
+ SELECT h.customer_id,h.day,h.name,?1,?2 FROM effective_holidays h WHERE h.customer_id=?3 AND h.day=?4 AND h.day>date('now') AND h.revision=?5 AND h.name IS NOT ?1
+ AND (?1 IS NOT NULL OR NOT EXISTS(SELECT 1 FROM assignments a JOIN projects p ON p.id=a.projectId WHERE p.customerId=h.customer_id AND h.day BETWEEN a.start AND coalesce(a.end,h.day) AND (
+ EXISTS(SELECT 1 FROM leave_requests l WHERE l.employee_id=a.employeeId AND l.state IN ('pending','approved') AND h.day BETWEEN l.start AND l.end)
+ OR EXISTS(SELECT 1 FROM timesheets t WHERE t.employee_id=a.employeeId AND h.day BETWEEN t.week AND date(t.week,'+6 days')))))`).bind(x.name,res.locals.person.id,x.customerId,x.day,x.revision))
+ if(!change.meta.changes)throw invalid('Use a changed future date entry. Refresh to check revisions, leave or time records before archiving.')
+ res.json({success:true})
  })
  router.post('/holiday',async(req,res)=>{
  if(!res.locals.admin){res.status(403).json({success:false,error:'Access denied',code:'FORBIDDEN',requestId:res.locals.requestId});return}

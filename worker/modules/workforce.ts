@@ -73,6 +73,26 @@ export function workforce(bindings:()=>Bindings){
   db.prepare("SELECT event,createdAt,metadata FROM system_audit_events WHERE subject_id=? AND event IN ('grant.assigned','grant.revoked') ORDER BY id DESC LIMIT 50").bind(id)])
  res.json({roles:roles.results,leaveDepartments:departments.results,documentReviewer:!!reviewer.results.length,history:history.results})
  })
+ router.get('/team',async(_req,res)=>{
+ const db=bindings().DB,id=res.locals.person.id
+ const [rm,units,people]=await db.batch([
+ db.prepare("SELECT 1 FROM role_grants WHERE employeeId=? AND role='rm'").bind(id),
+ db.prepare(`SELECT d.name,count(l.id) pending FROM leadership_leave_scope s JOIN departments d ON d.id=s.department
+ JOIN role_grants g ON g.employeeId=s.leader AND g.role='leadership'
+ LEFT JOIN employees e ON e.departmentId=d.id AND e.id<>?1 LEFT JOIN leave_requests l ON l.employee_id=e.id AND l.state='pending'
+ WHERE s.leader=?1 GROUP BY d.id ORDER BY d.name`).bind(id),
+ db.prepare(`SELECT e.name,e.number,p.name project,
+ (SELECT count(*) FROM timesheets WHERE employee_id=e.id AND manager_id=?1 AND state='submitted') sheets,
+ (SELECT count(*) FROM leave_requests WHERE employee_id=e.id AND manager_id=?1 AND state='pending') requests,
+ (SELECT min(start) FROM leave_requests WHERE employee_id=e.id AND manager_id=?1 AND state='approved' AND start>=date('now')) upcoming
+ FROM employees e LEFT JOIN reporting_lines r ON r.employee_id=e.id
+ LEFT JOIN assignments a ON a.employeeId=e.id AND date('now') BETWEEN a.start AND coalesce(a.end,date('now'))
+ LEFT JOIN projects p ON p.id=a.projectId AND a.managerId=?1
+ WHERE e.active AND e.id<>?1 AND (r.manager_id=?1 OR a.managerId=?1)
+ AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='rm') ORDER BY e.name`).bind(id)])
+ if(!rm.results.length&&!units.results.length){res.status(403).json({error:'Team access unavailable'});return}
+ res.json({units:units.results,people:people.results})
+ })
  router.get('/session',(_req,res)=>res.json({authenticated:true,workspace:res.locals.admin?'admin':'employee'}))
  router.use('/publications',publications(()=>bindings().DB))
  router.use('/overview',overview(()=>bindings().DB))

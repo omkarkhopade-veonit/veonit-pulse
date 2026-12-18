@@ -3,6 +3,10 @@ import {readdirSync} from 'node:fs'
 const stores={demo:'pulse-demo',qa:'pulse-lifecycle',dev:'state'}
 const [store='demo',table='workforce',number]=process.argv.slice(2)
 const queries={
+ notices:'SELECT e.number,n.module,n.created_at,n.read_at FROM notifications n JOIN employees e ON e.id=n.recipient ORDER BY n.id DESC',
+ calendar:'SELECT c.name calendar,h.day,h.name,h.revision FROM effective_holidays h JOIN customers c ON c.id=h.customer_id ORDER BY h.day',
+ revisions:'SELECT c.name calendar,v.day,v.previous_name,v.new_name,v.recorded_at FROM holiday_changes v JOIN customers c ON c.id=v.customer_id ORDER BY v.id DESC',
+ decisions:'SELECT e.number,t.week,v.revision,v.state,v.created_at FROM timesheet_events v JOIN timesheets t ON t.id=v.sheet JOIN employees e ON e.id=t.employee_id ORDER BY v.id DESC',
  journal:'SELECT e.number,l.start,j.state,j.reserved_delta,j.used_delta FROM leave_journal j JOIN leave_requests l ON l.id=j.request_id JOIN employees e ON e.id=l.employee_id ORDER BY j.id',
  reviews:`SELECT e.number,c.name,d.version,d.status,r.outcome FROM employee_documents d JOIN employees e ON e.id=d.owner JOIN document_categories c ON c.id=d.category LEFT JOIN document_scan_jobs j ON j.document_id=d.id LEFT JOIN document_scan_results r ON r.job_id=j.job_id ORDER BY d.id DESC`,
  workforce:'SELECT allocation,count(*) employees FROM workforce_directory WHERE active GROUP BY allocation',
@@ -29,7 +33,7 @@ if(files.length!==1)throw Error('Expected a single local database')
 const db=new DatabaseSync(root+files[0],{readOnly:true})
 try{
  if(number&&!/^D5\d{8}$/.test(number))throw Error('Use the generated D5 employee number')
- if(number&&!['employees','allocations','leave','balances','timesheets','pending','onboarding','documents','versions','reviews','journal','audit'].includes(table))throw Error('Choose a per-employee query')
+ if(number&&!['decisions','notices','employees','allocations','leave','balances','timesheets','pending','onboarding','documents','versions','reviews','journal','audit'].includes(table))throw Error('Choose a per-employee query')
  const stmt=db.prepare('SELECT * FROM ('+queries[table]+')'+(number?' WHERE number=?':'')+' LIMIT 100')
  console.table(number?stmt.all(number):stmt.all())
 }finally{db.close()}

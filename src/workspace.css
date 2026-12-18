@@ -1,0 +1,55 @@
+.pulse-links{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.pulse-links a{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;background:var(--accent);border-radius:8px;font-size:13px;font-weight:600}
+.pulse-links a:hover{box-shadow:inset 0 0 0 1px var(--primary)}
+.live-account .panel form label:has(>input:required,>select:required,>textarea:required){position:relative}
+.live-account .panel form label:has(>input:required,>select:required,>textarea:required)::before{content:"";position:absolute;top:7px;right:1px;border-radius:50%;background:var(--primary);width:4px;height:4px}
+.live-account .panel textarea{min-height:88px;min-width:min(260px,100%);resize:vertical}
+.live-account .panel form button:not([type]):only-of-type:not(.danger,.approve,.destructive){background:#1040af;color:white;border-color:#1040af}
+.live-account .panel td{vertical-align:middle}
+.live-account .panel tr:hover td{background-color:color-mix(in srgb,var(--primary) 4%,var(--card))}
+.live-account .panel button:disabled{cursor:not-allowed}
+.live-account .panel h2{letter-spacing:-.02em}
+.live-account .panel label{font-weight:520}
+.live-account .panel :is(input,select,textarea){font-weight:400}
+.live-account .panel .entry a{font-weight:600}
+.live-account .flow-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px;margin:14px 0}
+.live-account .tile{background:var(--background);border:1px solid var(--border);padding:14px;border-radius:10px;min-width:0}
+.live-account .tile h3{margin-top:0}
+.live-account .tile p{font-size:13px;margin-block:3px}
+.live-account .meter{width:100%;height:9px;accent-color:var(--primary)}
+.live-account .feed{border-left:3px solid var(--primary);padding:6px 14px;margin:10px 0;background:var(--background);border-radius:0 8px 8px 0}
+.live-account .feed p{font-size:14px;margin-block:5px}
+.live-account .soft{background:var(--background)}
+.live-account .today{box-shadow:inset 0 0 0 2px var(--primary)}
+.live-account [aria-busy=true]{cursor:wait}
+.live-account .panel [role=status]:empty{display:none}
+.live-account .panel [role=alert]:not(:empty){background:color-mix(in srgb,var(--destructive) 7%,transparent);padding:8px 12px;border-radius:6px}
+.topbar .user-badge{background:var(--secondary);color:var(--primary);border-radius:50%;font-size:12px;font-weight:650;width:32px;height:32px;display:inline-grid;place-items:center}
+.topbar .profile-link{display:flex;gap:8px;align-items:center;font-size:14px}
+.topbar .controls{gap:12px}
+.topbar :focus-visible{outline:3px solid var(--ring);outline-offset:3px}
+@media(max-width:700px){.topbar .profile-link span:last-child{display:none}.topbar .controls{gap:5px}.topbar .crumb{max-width:105px;line-height:1.1}.pulse-links a{font-size:12px;padding:8px}.topbar .user-badge{width:28px;height:28px}.topbar{padding-inline:8px}}
+
+.topbar .user-badge::before{content:attr(data-initials)}
+ .live-account fieldset.time-row{width:100%;display:grid;grid-template-columns:minmax(180px,1.4fr) repeat(2,minmax(92px,.55fr)) minmax(130px,1fr) 78px;gap:12px;align-items:center;border-bottom:1px solid var(--border);padding:9px 12px;border-radius:6px;min-width:0}
+ .live-account fieldset.time-row small{display:block} .live-account fieldset.time-row strong{font-size:13px} .live-account fieldset.time-row input:is([type=number],[type=text]){width:100%}
+ .live-account fieldset.time-row:disabled input{background:var(--muted)}
+.time-actions{position:sticky;bottom:0;padding:10px 0;background:var(--card);text-align:right}
+@media(max-width:1060px){ .live-account fieldset.time-row{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 6px} .live-account fieldset.time-row>div, .live-account fieldset.time-row label:last-of-type{grid-column:1/-1}}
+.month-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:15px 0}
+.month-grid>strong{font-size:12px;color:var(--muted-foreground);text-align:center}
+.month-grid>div{background:var(--background);padding:8px;min-height:56px;border-radius:6px;font-size:13px}
+.month-grid>div:empty{background:none}.month-grid small{display:block}
+.month-grid .holiday{background:var(--secondary);color:var(--primary);border-bottom:3px solid #7ed957}
+@media(max-width:700px){.month-grid>div{min-height:34px;padding:6px 2px;text-align:center}.month-grid small{display:none}}
+.pulse-bell{position:relative;padding:8px;cursor:pointer}.pulse-bell b{position:absolute;right:-3px;top:-2px;background:#1040af;color:white;padding:1px 4px;border-radius:12px;font-size:10px}
+.topbar .pulse-inbox{margin:auto;width:min(450px,94vw);max-height:80dvh;padding:20px;background:var(--card);color:var(--foreground);border-radius:16px;white-space:normal;box-shadow:0 14px 48px #0004}
+.pulse-inbox::backdrop{background:#0a15317a}.pulse-inbox button{cursor:pointer;border:1px solid var(--border);padding:5px 10px;border-radius:7px;margin:6px 0}.pulse-inbox a{color:var(--primary);font-weight:600}
+.pulse-story{display:block;padding:14px 0;border-bottom:1px solid var(--border);overflow-wrap:anywhere}.pulse-story small{display:block;margin-block:6px;color:var(--muted-foreground)}
+.live-account fieldset.time-row>*{min-width:0;overflow-wrap:anywhere}
+.live-account .time-review{display:block;padding:16px;background:var(--background);border-radius:12px}
+.time-review p{padding:6px 0;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+.live-account .time-review label{display:flex;margin:12px 0}
+.month-grid small{overflow-wrap:anywhere}
+.live-account .audit-item{border-left:3px solid var(--primary);padding:10px 16px;background:var(--background);margin:8px 0}
+

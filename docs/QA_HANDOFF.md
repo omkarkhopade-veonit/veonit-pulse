@@ -99,3 +99,16 @@ git rev-parse "phase-1-step-5^{commit}"
 ## Step 5B route acceptance
 
 Use STEP_5B_QA.md for the current authenticated route inventory, launcher commands, screenshots, six-part demonstration, Jira items and release boundaries. Use /employee/profile in the signed Employee window. The previous /dev/preview navigation instructions apply only to illustrative data.
+
+## Step 5E · Ankita
+
+Use [the manual guide](MANUAL_TESTING_GUIDE_5E.md), [evidence matrix](STEP_5E_REQUIREMENTS_MATRIX.md), [48 test cases](QA_TEST_CASES_5E.csv) and [defect template](QA_DEFECT_TEMPLATE_5E.csv). The CSV status is the independent manual run state. Automation results are in the matrix. The defect template is intentionally header-only.
+
+### Jira mapping
+
+1. Preview the UTF-8 comma-delimited file with double-quote escaping. Use the project's configured test issue type or test management importer. Map Summary directly and Test case ID to the external case reference. These PULSE5E numbers are local case IDs, never Jira issue keys.
+2. Map Module to an existing component or label. Match Priority to the company's equivalents. Map Preconditions, Steps, Test data, Expected result and Required role to the test fields. If unavailable, combine these as labeled sections of Description before import. Use the permitted initial workflow status if To run is unavailable. Leave defect reference blank until a real issue exists.
+3. Preview two cases, confirm labels, role and step order, then check all 48 unique references. Avoid duplicate imports. No issues were created here.
+4. For a failure copy the case fields into the defect template, add actual behavior, reproducibility, severity, build, store, browser size, sanitized request ID and evidence path. Use the configured Bug type and link the actual defect after creation. Retest on a fresh synthetic hire. Never include cookies, keys, document bytes or employee contacts.
+
+Prioritize the weekly editor, overlapping allocations, calendar revision history, notification ownership, scoped denial and CSV filter fidelity. Check keyboard focus, text zoom and screen readers independently. The automated route matrix measures navigation and layout only.

@@ -27,10 +27,17 @@ export function time(database:()=>D1Database){
  router.get('/',async(req,res)=>{
  const week=z.iso.date().safeParse(req.query.week??new Date().toISOString().slice(0,10));if(!week.success)throw invalid('Invalid week')
  const db=database(),id=res.locals.person.id
- const [mine,review,settings,history]=await db.batch<Record<string,unknown>>([db.prepare('SELECT * FROM timesheets WHERE employee_id=? ORDER BY week DESC').bind(id),
- db.prepare("SELECT t.*,e.name FROM timesheets t JOIN employees e ON e.id=t.employee_id WHERE manager_id=? AND state='submitted' AND t.employee_id<>? AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=? AND role='rm') ORDER BY week").bind(id,id,id),db.prepare(targetSql).bind(week.data),
- db.prepare('SELECT t.week,v.revision,v.state,e.name actor,v.created_at,v.feedback FROM timesheet_events v JOIN timesheets t ON t.id=v.sheet JOIN employees e ON e.id=v.actor WHERE t.employee_id=? ORDER BY v.id DESC LIMIT 100').bind(id)])
- res.json({history:history.results,targetMinutes:settings.results[0]?.target_minutes,mine:mine.results,review:review.results})
+ const [mine,review,settings,history,schedule]=await db.batch<Record<string,unknown>>([db.prepare('SELECT * FROM timesheets WHERE employee_id=? AND (? IS NULL OR week=?) ORDER BY week DESC').bind(id,req.query.week?week.data:null,week.data),
+ db.prepare("SELECT t.*,e.name FROM timesheets t JOIN employees e ON e.id=t.employee_id WHERE manager_id=? AND state='submitted' AND t.employee_id<>? AND ? IS NULL AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=? AND role='rm') ORDER BY week").bind(id,id,req.query.week?week.data:null,id),db.prepare(targetSql).bind(week.data),
+ db.prepare('SELECT t.week,v.revision,v.state,e.name actor,v.created_at,v.feedback FROM timesheet_events v JOIN timesheets t ON t.id=v.sheet JOIN employees e ON e.id=v.actor WHERE t.employee_id=? AND (? IS NULL OR t.week=?) ORDER BY v.id DESC LIMIT 100').bind(id,req.query.week?week.data:null,week.data),
+ db.prepare(`WITH RECURSIVE days(day) AS (SELECT ?1 UNION ALL SELECT date(day,'+1 day') FROM days WHERE day<date(?1,'+6 days'))
+ SELECT days.day,c.name customer,p.name project,c.internal,h.name holiday,m.name manager,
+ EXISTS(SELECT 1 FROM leave_requests l,json_each(l.work_dates) d WHERE l.employee_id=?2 AND l.state='approved' AND d.value=days.day) away,
+ CASE WHEN c.internal THEN 1 ELSE coalesce((SELECT mandatory FROM project_timesheet_policy WHERE project_id=p.id AND effective_from<=days.day ORDER BY effective_from DESC LIMIT 1),0) END required
+ FROM days LEFT JOIN assignments a ON a.employeeId=?2 AND days.day BETWEEN a.start AND coalesce(a.end,'9999-12-31')
+ LEFT JOIN projects p ON p.id=a.projectId LEFT JOIN customers c ON c.id=p.customerId LEFT JOIN employees m ON m.id=a.managerId
+ LEFT JOIN effective_holidays h ON h.customer_id=c.id AND h.day=days.day ORDER BY days.day`).bind(week.data,id)])
+ res.json({schedule:schedule.results,history:history.results,targetMinutes:settings.results[0]?.target_minutes,mine:mine.results,review:review.results})
  })
  router.post('/',async(req,res)=>{
  const parsed=weekInput.safeParse(req.body);if(!parsed.success)throw invalid('Choose a Monday and valid unique daily entries (maximum 24 hours).')
@@ -41,7 +48,7 @@ export function time(database:()=>D1Database){
  a.id assignment,a.managerId manager,p.id project,CASE WHEN c.internal=1 THEN 1 ELSE coalesce((SELECT mandatory FROM project_timesheet_policy policy WHERE policy.project_id=p.id AND policy.effective_from<=json_extract(j.value,'$.date') ORDER BY policy.effective_from DESC LIMIT 1),0) END internal_project FROM json_each(?) j
  JOIN assignments a ON a.employeeId=? AND json_extract(j.value,'$.date') BETWEEN a.start AND coalesce(a.end,'9999-12-31')
  JOIN projects p ON p.id=a.projectId JOIN customers c ON c.id=p.customerId
- WHERE c.internal=0 OR json_extract(j.value,'$.billable')=0
+ WHERE (c.internal=0 OR json_extract(j.value,'$.billable')=0) AND EXISTS(SELECT 1 FROM employees m JOIN role_grants g ON m.id=g.employeeId WHERE m.id=a.managerId AND m.active=1 AND g.role='rm')
  ), snapshot AS (SELECT json_group_array(json_object('date',day,'billable',billable,'internal',internal,'note',note,'assignment',assignment,'manager',manager,'project',project,'required',internal_project)) lines,
  count(*) n,count(DISTINCT manager) managers,min(manager) manager FROM entries)
  INSERT INTO timesheets(employee_id,week,lines,state,manager_id,target_minutes)

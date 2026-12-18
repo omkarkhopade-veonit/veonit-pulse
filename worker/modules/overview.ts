@@ -15,12 +15,13 @@ export function overview(database:()=>D1Database){
  UNION ALL SELECT 'leave-requests','Review leave starting '||l.start,e.name FROM leave_requests l JOIN employees e ON e.id=l.employee_id WHERE l.state='pending' AND l.employee_id<>?1 AND ((l.manager_id=?1 AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='rm')) OR EXISTS(SELECT 1 FROM leadership_leave_scope s JOIN role_grants g ON g.employeeId=s.leader AND g.role='leadership' WHERE s.leader=?1 AND s.department=e.departmentId))`).bind(id),
  db.prepare(`SELECT (SELECT days FROM pto_grants WHERE employee_id=?1 AND year=strftime('%Y','now')) -
  coalesce((SELECT sum(days) FROM leave_requests WHERE employee_id=?1 AND kind='pto' AND state IN ('pending','approved') AND substr(start,1,4)=strftime('%Y','now')),0) available,
+ coalesce((SELECT target_minutes FROM timesheets WHERE employee_id=?1 AND week=date('now','-6 days','weekday 1')),(SELECT target_minutes FROM weekly_targets WHERE effective_week<=date('now','-6 days','weekday 1') ORDER BY effective_week DESC LIMIT 1),(SELECT target_minutes FROM time_settings WHERE id=1)) target,
  (SELECT coalesce(sum(json_extract(line.value,'$.internal')+json_extract(line.value,'$.billable')),0)
  FROM timesheets t,json_each(t.lines) line WHERE t.employee_id=?1 AND t.week=date('now','-6 days','weekday 1')) minutes`).bind(id),
  db.prepare(`SELECT p.name project,c.name customer,m.name manager,a.start,a.end
  FROM assignments a JOIN projects p ON p.id=a.projectId JOIN customers c ON c.id=p.customerId JOIN employees m ON m.id=a.managerId
  WHERE a.employeeId=? AND date('now') BETWEEN a.start AND coalesce(a.end,'9999-12-31')`).bind(id),
- db.prepare(`SELECT h.day,h.name FROM holidays h JOIN projects p ON p.customerId=h.customer_id JOIN assignments a ON a.projectId=p.id
+ db.prepare(`SELECT h.day,h.name FROM effective_holidays h JOIN projects p ON p.customerId=h.customer_id JOIN assignments a ON a.projectId=p.id
  WHERE a.employeeId=? AND h.day BETWEEN a.start AND coalesce(a.end,'9999-12-31') AND h.day>=date('now') ORDER BY h.day LIMIT 5`).bind(id),
  db.prepare(`SELECT title,starts FROM current_publications WHERE kind='announcement' AND state='published' AND (department_id IS NULL OR department_id=?)
  AND starts<=date('now') AND (expires IS NULL OR expires>=date('now')) ORDER BY starts DESC,id DESC LIMIT 3`).bind(res.locals.person.departmentId),

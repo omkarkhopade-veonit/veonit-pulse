@@ -91,3 +91,32 @@ node scripts/inspect-pulse.mjs qa audit $n
 ~~~
 
 Expect a retained inactive employee, a completed checklist, two file versions, one approved and one rejected paid request, one remaining day from two, an approved week, a closed assignment and employee.deactivated. The views count only active people for the workforce. The helper does not expose document contents or signing information.
+
+## 5E · Inspect the local lifecycle
+
+The stores are independent. demo selects .wrangler/pulse-demo on 5280, qa selects .wrangler/pulse-lifecycle on 5281 and dev selects .wrangler/state. The helper opens SQLite read-only and limits output to 100 records. From the repository root in PowerShell use a number printed by your own QA run. The example is an inactive synthetic QA hire.
+
+~~~powershell
+$n='D514257358'
+node scripts/inspect-pulse.mjs demo workforce
+node scripts/inspect-pulse.mjs qa workforce
+node scripts/inspect-pulse.mjs qa pending
+node scripts/inspect-pulse.mjs qa customers
+node scripts/inspect-pulse.mjs qa projects
+node scripts/inspect-pulse.mjs qa calendar
+node scripts/inspect-pulse.mjs qa revisions
+foreach ($view in 'employees','onboarding','versions','reviews','allocations','balances','leave','journal','timesheets','decisions','notices','audit') {
+  node scripts/inspect-pulse.mjs qa $view $n
+}
+~~~
+
+| Action | Stored effect and inspection |
+|---|---|
+| Hire and onboard | employees, employee_contacts and reporting_lines identify the hire. onboarding_items tracks submission and verification. required_documents and employee_documents track requirements and versions. Only the protected fixture can produce the tested clean document_scan_results through document_scan_jobs. R2 bytes stay private. |
+| Allocate and relieve | projects.customerId identifies the customer. assignments holds the inclusive date range and internal manager. Relief closes a row. Reassignment creates a new one. workforce_directory reflects today's status. |
+| Change a holiday | calendars gives the working week. holidays preserves the initial date. Migration 0032 adds holiday_changes, an append-only revision path, and effective_holidays, which resolves the latest name and omits archived dates. A rename requires the current revision. Archive checks future dates, overlapping pending or approved leave and existing weekly sheets. An archived key remains reserved. |
+| Request leave | pto_grants sets the paid entitlement. leave_requests stores calculated work_dates. leave_journal reserves pending paid days, converts approved days to use and releases rejected days. |
+| Record time | timesheets stores the Monday, lines, revision, manager and target snapshot. project_timesheet_policy and weekly_targets affect applicable periods. timesheet_events records draft, submission, return, resubmission and approval. monthly_missing_weeks feeds the dashboard. |
+| Publish and read | publications holds versions. current_publications resolves active editions. publication_receipts stores a first read per recipient. notifications records personal workflow messages and read_at. The verified-document trigger fires on a transition. audit_events retains business history. |
+
+The 5E hire has five time revisions, two leave decisions, two document versions and an inactive employee row after restart. The tested backup restores SQLite. Restoring separate R2 content requires its own procedure.

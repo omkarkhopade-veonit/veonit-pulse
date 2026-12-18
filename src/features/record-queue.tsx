@@ -22,7 +22,7 @@ export function RecordQueue<T extends {id:number}>({endpoint,title,revision,rend
    void load().catch(()=>{if(!ctrl.signal.aborted)setResult({key,rows:[],total:0,error:true})})
    return ()=>ctrl.abort()
  },[endpoint,filters,search,sort,page,key])
- return <section aria-label={title}><h3>{title}</h3>
+ return <section aria-label={title} aria-busy={result?.key!==key}><h3>{title}</h3>
  <label>Search {title.toLowerCase()}<input type="search" value={search} maxLength={100} onChange={e=>{setSearch(e.target.value);setPage(1)}}/></label>
  <label>Sort {title.toLowerCase()}<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1)}}><option value="oldest">{alphabetical?'A to Z':'Oldest first'}</option><option value="newest">{alphabetical?'Z to A':'Newest first'}</option></select></label>
  {search&&<button onClick={()=>{setSearch('');setPage(1)}}>Clear search</button>}

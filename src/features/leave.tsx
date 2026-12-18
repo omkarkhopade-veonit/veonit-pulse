@@ -1,3 +1,4 @@
+import {Month,type Holiday} from './month'
 import {Modal,Status} from './flow'
 import {label,dateText} from './format'
 import {Ledger} from './ledger'
@@ -10,17 +11,18 @@ export function Leave({admin,view='all',review=true}:{admin:boolean;view?:'all'|
  const [applying,apply]=useState(false),[busy,saving]=useState(false)
  const [decision,decide]=useState<{row:Row;state:'approved'|'rejected'}>()
  const [year,setYear]=useState(()=>new Date().getFullYear()),[data,setData]=useState<Data>(),[message,setMessage]=useState(''),[revision,refresh]=useState(0)
+ const [holidays,events]=useState<Holiday[]>([]),[changes,log]=useState<{day:string;previous_name:string;new_name:string|null;calendar:string;recorded_at:string}[]>([])
  const [calendarHistory,setCalendarHistory]=useState<{name:string;revision:number;working_days:string;recorded_at:string|null;actor:string|null}[]>([])
  const [calendars,setCalendars]=useState<{customer_id:number;name:string;working_days:string;revision:number}[]>([])
  const base='/api/v1/workforce/leave'
  useEffect(()=>{if(year<1900||year>9999)return;const c=new AbortController();fetch(base+'?year='+year,{signal:c.signal}).then(async r=>{if(!r.ok)throw Error();const result=await r.json();if(!c.signal.aborted)setData(result)}).catch(()=>{if(!c.signal.aborted)setMessage('Leave unavailable')});return ()=>c.abort()},[year,revision])
  useEffect(()=>{
-   if(!admin||year<1900||year>9999)return
+   if(!admin||view==='leaves'||year<1900||year>9999)return
    const ctrl=new AbortController()
-   fetch(base+'/calendars?year='+year,{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error();const b=await r.json();if(!ctrl.signal.aborted){setCalendars(b.rows);setCalendarHistory(b.history)}})
+   fetch(base+'/calendars?year='+year,{signal:ctrl.signal}).then(async r=>{if(!r.ok)throw Error();const b=await r.json();if(!ctrl.signal.aborted){events(b.holidays);log(b.changes);setCalendars(b.rows);setCalendarHistory(b.history)}})
    .catch(()=>{if(!ctrl.signal.aborted){setCalendars([]);setMessage('Calendars unavailable')}})
    return ()=>ctrl.abort()
- },[admin,year,revision])
+ },[admin,year,revision,view])
  async function save(path:string,input:unknown,method='POST'){if(busy)return;saving(true);try{const r=await fetch(base+path,{method,headers:{'content-type':'application/json'},body:JSON.stringify(input)});if(!r.ok)throw Error((await r.json()).error);setMessage(!path?'Leave request submitted':decision?'Decision saved':'Saved');apply(false);decide(undefined);setEstimate('');setRange({start:'',end:'',kind:'pto'});refresh(n=>n+1);window.dispatchEvent(new Event('pulse-data-change'))}catch(e){setMessage(e instanceof Error?e.message:'Could not save')}finally{saving(false)}}
  const [range,setRange]=useState({start:'',end:'',kind:'pto'})
  const [estimate,setEstimate]=useState('')
@@ -60,6 +62,6 @@ export function Leave({admin,view='all',review=true}:{admin:boolean;view?:'all'|
  <Reference name="employee" kind="employee" label="Adjustment employee" required/><label>Current entitlement<input required type="number" min="0" name="previous"/></label>
  <label>Revised entitlement<input required type="number" min="0" max="366" name="days"/></label><label>Adjustment reason<input required maxLength={300} name="reason"/></label>
  <button>Adjust entitlement</button></form></>}</details>}
- {(view==='all'||view==='holidays')&&<><h3>Applicable holidays</h3>{!data.holidays.length&&<p>No applicable holidays for this year.</p>}{data.holidays.map(h=><p key={h.day}>{h.day} · {h.name}</p>)}
+ {(view==='all'||view==='holidays')&&<><Month year={year} changeYear={setYear} entries={admin?holidays:data.holidays} changes={changes} update={admin?(input=>void save('/holiday',input,'PATCH')):undefined}/>
  {admin&&<form onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));void save('/holiday',{...v,customerId:Number(v.customerId)})}}><Reference name="customerId" kind="customer" label="Calendar customer" required/><label>Holiday date<input type="date" name="day" required/></label><label>Holiday name<input required name="name"/></label><button>Publish holiday</button></form>}</>}</>}</section>
 }
