@@ -141,3 +141,62 @@ h2 { font-size:1.02rem; font-weight:640; letter-spacing:-.02em; }
 .live-account .record-editor fieldset:disabled input,.live-account .record-editor fieldset:disabled select {background:var(--muted);opacity:1}
 .live-account .record-editor fieldset:disabled {cursor:default}
 .live-account form button:focus-visible {outline-offset:1px}
+.live-account .panel button:not(.watch),.live-account .record-editor button{color:var(--primary);background:var(--accent);border-color:color-mix(in srgb,var(--primary) 45%,var(--border));font-weight:550;font-size:13px;min-height:36px}
+.live-account .panel button:is(.retry,[aria-pressed=true]),.live-account .record-editor button.retry{background:#1040af;color:white;border-color:#1040af}
+.live-account .panel button.danger{background:var(--card);color:var(--destructive);border-color:var(--destructive)}
+.live-account .panel button.destructive{background:#af2735;color:white;border-color:#af2735}
+.live-account .panel button.approve{background:#086446;color:white;border-color:#086446}
+.live-account .panel button:hover:not(:disabled){filter:brightness(.92)}
+.live-account button:active:not(:disabled){transform:translateY(1px)}
+.live-account button:disabled{opacity:.55;cursor:not-allowed}
+.live-account :is(button,a,input,select,summary):focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+.live-account .panel :is(input,select){min-height:38px;min-width:0;max-width:100%;font-size:14px}
+.live-account .panel input[type=checkbox]{min-height:auto}
+.live-account .panel :is(h3,legend){font-size:15px;font-weight:650;margin:12px 0 6px}
+.live-account .panel summary{font-weight:550;color:var(--primary);padding:8px 0;cursor:pointer}
+.live-account .panel article,.entry{border-top:1px solid var(--border);padding:12px 0}
+.live-account .panel [role=status]:not(:empty){margin:8px 0;font-size:13px;color:var(--secondary-foreground)}
+.live-account .panel [role=alert]{color:var(--destructive);font-size:14px}
+.live-account .panel section>label{margin:0 10px 8px 0}
+.live-account .record-editor{padding:20px 22px 0;overflow-wrap:anywhere}
+.live-account .record-editor footer{display:flex;gap:8px;justify-content:flex-end;width:100%;position:sticky;bottom:0;z-index:2;background:var(--card);padding:12px 0;border-top:1px solid var(--border);margin-top:12px}
+.identity,.spread,.switches{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spread{justify-content:space-between}
+.identity>div{flex:1;min-width:150px}
+.identity h2,.live-account .identity p{margin:0}
+.avatar{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--secondary);color:var(--primary);font-size:18px}
+.switches{gap:2px;margin:20px 0 12px}
+.live-account .switches button{padding:5px 8px;border:0}
+.state{display:inline-flex;padding:4px 9px;border-radius:18px;color:var(--secondary-foreground);background:var(--secondary);font-size:12px;font-weight:600;text-transform:capitalize}
+.state:is(.verified,.approved,.active,.complete){color:var(--success);background:color-mix(in srgb,var(--success) 10%,var(--card))}
+.state:is(.rejected,.inactive,.correction,.scan_failed,.threat_detected,.missing){color:var(--destructive);background:color-mix(in srgb,var(--destructive) 8%,var(--card))}
+.profile-grid,.figures{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(155px,100%),1fr));margin:16px 0}
+.profile-grid>div,.figures>div,.guide{background:var(--accent);border-radius:10px;padding:14px}
+.profile-grid dt,.figures dt{font-size:13px;color:var(--muted-foreground)}
+.profile-grid dd,.figures dd{font-weight:600;margin-top:4px}
+.figures dd{font-size:24px;color:var(--primary)}
+.guide{border-left:4px solid #1040af;margin:12px 0}
+.scrollbox{overflow-x:auto;margin:12px 0}
+.live-account .dropzone{display:grid;gap:8px;width:100%;border:1px dashed var(--primary);padding:18px;background:var(--accent);border-radius:10px}
+.dropzone input::file-selector-button{padding:5px 10px;background:#1040af;color:white;border-radius:5px;margin-right:8px;cursor:pointer}
+.live-account .panel .stack{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(max-width:600px){.live-account .record-editor{padding:14px 14px 0}.live-account .panel form>label{width:100%}.identity .avatar{display:none}.live-account .panel .switches button{font-size:12px}.live-account .panel .entry{overflow-wrap:anywhere}}
+.content.live-account .guide a.retry {display:inline-flex;color:#fff;background:#1040af;margin-right:8px}.live-account .guide button{background:var(--card);color:var(--primary);border-color:var(--primary)}
+.live-account table {overflow-wrap:normal}
+.live-account th {word-break:normal}
+.live-account td {overflow-wrap:break-word}
+.live-account .scrollbox {min-width:0;max-width:100%}
+@media(max-width:900px){
+.live-account table:has(td[data-field]) {display:block}
+.live-account table:has(td[data-field]) thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.live-account table:has(td[data-field]) tbody {display:grid;gap:12px}
+.live-account tr:has(td[data-field]) {display:block;padding:10px 12px;border:1px solid var(--border);border-radius:10px}
+.live-account td[data-field] {display:block;text-align:right;border:none;padding:5px 0 5px 42%;position:relative;min-height:30px;overflow-wrap:anywhere}
+.live-account td[data-field]::before {content:attr(data-field);position:absolute;left:0;top:5px;width:40%;text-align:left;font-weight:550;color:var(--muted-foreground);font-size:12px}
+.live-account td[data-field]:first-child {background:var(--accent);color:var(--accent-foreground);border-radius:6px;padding-right:8px}
+.live-account td[data-field]:first-child::before {left:8px}
+.live-account td[data-field="Actions"] {padding-left:0;text-align:left}
+.live-account td[data-field="Actions"]::before {display:none}
+.live-account td[data-field="Actions"]:empty {display:none}
+.live-account #progress td[data-field="Employee actions"] {min-height:44px}
+}

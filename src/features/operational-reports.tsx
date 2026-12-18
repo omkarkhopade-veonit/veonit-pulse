@@ -4,7 +4,7 @@ const reports={
  workforce:['Workforce','Employment start date. Quantity counts employees.'],
  allocations:['Allocations','Allocation start date. Quantity counts assignments.'],
  leave:['Leave requests','Request start date. Quantity totals recorded working days across the selected statuses.'],
- adjustments:['PTO adjustments','Adjustment date. Quantity totals signed changes in days.'],
+ adjustments:['Paid leave adjustments','Adjustment date. Quantity totals signed changes in days.'],
  compliance:['Missing mandatory time','Previous completed workweek only. Quantity counts active employees missing a required submission.'],
  onboarding:['Onboarding','Latest submission or completion date. Outstanding items can have no date. Quantity counts items.']
 } as const

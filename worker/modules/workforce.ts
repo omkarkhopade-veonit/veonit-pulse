@@ -30,7 +30,16 @@ export function workforce(bindings:()=>Bindings){
  if(import.meta.env.DEV && req.hostname==='127.0.0.1' && env.PULSE_FIXTURE_KEY?.length===64 && fixture){
  res.locals.fixture=true
  const {payload}=await jwtVerify(fixture,new TextEncoder().encode(env.PULSE_FIXTURE_KEY),{issuer:'pulse-local-fixture',audience:'loopback',algorithms:['HS256'],requiredClaims:['exp']})
- email=z.enum(['admin@example.invalid','employee@example.invalid','leadership@example.invalid','alternate@example.invalid']).parse(payload.email)
+ if(typeof payload.email==='string'&&/^diya\.d5\d{8}@example\.invalid$/.test(payload.email)&&['demo','lifecycle'].includes(import.meta.env.MODE)){
+   const number=payload.email.slice(5,15).toUpperCase()
+   const allowed=await env.DB.prepare(`SELECT 1 FROM employees e JOIN pulse_demo_seed s ON s.version=1
+    WHERE e.email=? AND e.number=? AND e.name='Diya Kulkarni' AND e.active=1 AND e.management=0
+    AND EXISTS(SELECT 1 FROM role_grants WHERE employeeId=e.id AND role='employee')
+    AND NOT EXISTS(SELECT 1 FROM role_grants WHERE employeeId=e.id AND role<>'employee')
+    AND NOT EXISTS(SELECT 1 FROM document_reviewers WHERE employee_id=e.id)`).bind(payload.email,number).first()
+   if(!allowed)throw Error()
+   email=payload.email
+ }else email=z.enum(['admin@example.invalid','employee@example.invalid','leadership@example.invalid','alternate@example.invalid']).parse(payload.email)
  }else{
  if(!token||!env.ACCESS_ISSUER||!env.ACCESS_AUDIENCE)throw Error()
  const issuer=new URL(env.ACCESS_ISSUER)

@@ -36,7 +36,7 @@ Verified Node 24.15.0, npm 12.0.2, React 19.3.1, Express 5.3.0, Vite 8.4.2, Clou
 
 Baseline 79a5cb8 passed typecheck, lint, build and browser checks on develop. Implemented single login, gated preview, workforce and task revisions, policy placeholders, modular Worker, correlation, validation and typed health client. Verified real local Worker responses and normal production route guards. Twelve screenshots are under docs/ui-review/phase-1-step-3. Five pages passed selected axe checks in both themes. See TESTING_STRATEGY.md and requirements/STAKEHOLDER_REVIEW_2026-12-11.md. No infrastructure provisioned. Next: Step 4 ? GitHub Development Workflow, QA Environment Foundation and Repository Governance.
 
-## Step 4 accelerated MVP · partial checkpoint
+## Step 4 accelerated MVP ï¿½ partial checkpoint
 develop at c52f021; legitimate .gitignore change preserved. Two local migrations applied, seed rerun successfully. Admin and Employee account browser checks passed against local D1. Baseline 14 Vitest cases, typecheck, lint, build, UI regression and production fixture rejection verified. Known issues and remaining gates: see REQUIREMENTS_COVERAGE.md and SECURITY_REVIEW.md. Next resume with directory editing/deactivation, full scope checks and onboarding/outbox lifecycle before exposing additional workflow writes.
 
 ## 13 December 2026 | Recovery on develop at 6808bea
@@ -109,3 +109,7 @@ The final route matrix passed all 47 role/route combinations with no unexpected 
 Local develop working tree. Migration 0031, named references, workforce and personal dashboards, signed lifecycle tests, isolated seed and handoff in PHASE_1_STEP_5C_PROGRESS.md. Browser and D1 proof in MANUAL_TESTING_GUIDE_5C.md. QA headcount 12 to 13 to 12, retained history for VN-596210. Presentation data remains separate.
 
 Passed Worker type generation, strict TS, lint, build, 16 Vitest cases, five document scan cases, three recovery cases, migration replay, repeat seed, FK and restore checks, signed workflows, document release checks and 47 role/route checks. Development and built preview checked. Built preview rejected the fixture. git diff --check passed after trailing whitespace cleanup. Runtime audit clean. Full audit reported four moderate development findings in the Drizzle Kit dependency chain. No breaking downgrade applied. Build warned about a roughly 509 kB chunk. Prior milestone scores do not establish acceptance.
+
+## 17 December 2026 Â· Step 5D
+
+See PHASE_1_STEP_5D_PROGRESS.md for the signed lifecycle, regression evidence, retries and limitations. D516352125 completed the same-employee scenario on isolated D1/R2. Both versions had bound synthetic scan results. HR verified only version two. Leave journal net reserved 0 and used 1. Approved timesheet locked. Inactive identity denied. Workforce returned to 12. Presentation data remained isolated. No new migration or production rollout.

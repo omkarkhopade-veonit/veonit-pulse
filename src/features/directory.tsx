@@ -1,3 +1,5 @@
+import {Status} from './flow'
+import {dateText,label} from './format'
 import {CreateEmployee} from './create-employee'
 import {Reference,Specialty} from './reference'
 import {useState,useEffect,useRef} from 'react'
@@ -7,7 +9,7 @@ type Context={documents?:{category:string;version:number;created_at:string;statu
  allocations:{project:string;manager:string;start:string;end:string|null}[];onboarding:{title:string;complete:number}[];
  leave:{start:string;end:string;state:string}[];time:{week:string;state:string}[];activity:{event:string;createdAt:string}[]}
 export function Directory(){
- const [editing,edit]=useState<Row|null>(null),[search,filter]=useState('')
+ const [editing,edit]=useState<Row|null>(null),[search,filter]=useState(new URLSearchParams(location.search).get('search')??'')
  const [rows,setRows]=useState<Row[]>([]),[status,setStatus]=useState(''),[revision,refresh]=useState(0)
  const dialog=useRef<HTMLDialogElement>(null)
  const [dirty,setDirty]=useState(false),[editError,setEditError]=useState('')
@@ -25,6 +27,7 @@ export function Directory(){
 
  useEffect(()=>{if(editing)dialog.current?.showModal()},[editing])
  function cancelEdit(){
+   if(saving)return
    if(dirty&&!window.confirm('Discard unsaved employee changes?'))return
    dialog.current?.close()
    edit(null)
@@ -34,8 +37,9 @@ export function Directory(){
  const [filters,setFilters]=useState(()=>location.search.slice(1))
  const [creating,setCreating]=useState(false),[view,setView]=useState(false),[total,setTotal]=useState(0)
  const [confirming,confirm]=useState(false)
+ const [tab,selectTab]=useState("Overview"),[saving,setSaving]=useState(false)
  function openRecord(row:Row,readOnly:boolean,deactivate=false){
-  setDirty(false);setEditError('');setContext(undefined);setView(readOnly);confirm(deactivate);edit(row)
+  selectTab("Overview");setDirty(false);setEditError('');setContext(undefined);setView(readOnly);confirm(deactivate);edit(row)
  }
  function reset(){setFilters('');filter('');setPage(1);window.history.replaceState(null,'',location.pathname)}
 
@@ -68,23 +72,38 @@ export function Directory(){
  {search&&<button onClick={()=>{filter('');setPage(1)}}>Clear search</button>}
  <button onClick={reset}>Clear filters</button></div>
  <p>{total} {total===1?'employee':'employees'} {new URLSearchParams(filters).get('discipline')??new URLSearchParams(filters).get('metric')}</p>
- {listState?<p role="status">{listState}</p>:<><table><caption className="sr-only">Employee directory results</caption><thead><tr>{['Name','Number','Designation','Allocation','Status','Action'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.map(e=><tr key={e.id}><td>{e.name}</td><td>{e.number}</td><td>{e.designation||'Unspecified'}</td><td>{e.active?e.allocation:'—'}</td><td><span className={e.active?'badge':'muted'}>{e.active?'Active':'Inactive'}</span></td><td><button onClick={()=>openRecord(e,true)}>View</button>{!!e.active&&<button aria-label={'Edit '+e.name} onClick={()=>{openRecord(e,false)}}>Edit</button>}{!!e.active&&<button onClick={()=>openRecord(e,true,true)}>Deactivate</button>}</td></tr>)}</tbody></table>
+ {listState?<p role="status">{listState}</p>:<><table><caption className="sr-only">Employee directory results</caption><thead><tr>{['Name','Number','Designation','Allocation','Status','Action'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{rows.map(e=><tr key={e.id}><td data-field="Name">{e.name}</td><td data-field="Number">{e.number}</td><td data-field="Designation">{e.designation||'Unspecified'}</td><td data-field="Allocation">{e.active?e.allocation:'—'}</td><td data-field="Status"><span className={e.active?'badge':'muted'}>{e.active?'Active':'Inactive'}</span></td><td data-field="Actions"><button onClick={()=>openRecord(e,true)}>View</button>{!!e.active&&<button aria-label={'Edit '+e.name} onClick={()=>{openRecord(e,false)}}>Edit</button>}{!!e.active&&<button className="danger" onClick={()=>openRecord(e,true,true)}>Deactivate</button>}</td></tr>)}</tbody></table>
  {!rows.length&&<p>No matching employees</p>}
  <button disabled={page===1} onClick={()=>setPage(page-1)}>Previous employees</button> Page {page} <button disabled={!hasNext} onClick={()=>setPage(page+1)}>Next employees</button></>}
   {editing&&<dialog ref={dialog} className="record-editor" aria-labelledby="employee-editor-title" onCancel={event=>{event.preventDefault();cancelEdit()}}>
- <h3 id="employee-editor-title">{confirming?'Deactivate employee':view?'Employee profile':'Edit employee'}</h3><p>{editing.name} {editing.inactive_reason}</p><p>{editing.number} · {editing.email}</p>
- <form key={editing.id} onChange={()=>setDirty(true)} onSubmit={async event=>{event.preventDefault();const f=new FormData(event.currentTarget);try{const r=await fetch('/api/v1/workforce/employees/'+editing.id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.get('name'),previousName:editing.name,active:confirming?false:!!editing.active,reason:confirming?f.get('reason'):undefined,
+
+ <div className="identity"><strong className="avatar">{editing.name.split(' ').slice(0,2).map(x=>x[0]).join('').toUpperCase()}</strong><div><small>{confirming?'Deactivate employee':view?'Employee profile':'Edit employee'} · {editing.number}</small><h2 id="employee-editor-title">{editing.name}</h2><p>{editing.designation} · {editing.email}</p></div><Status value={editing.active?'active':'inactive'}/><button aria-label="Dismiss profile" onClick={cancelEdit}>×</button></div>
+ {editError&&<p role="alert">{editError}</p>}
+ {!context?<p role="status">Loading employee details</p>:view&&!confirming?<><Profile row={editing} detail={context} tab={tab} choose={selectTab}/>
+ <footer><button onClick={cancelEdit}>Close</button>{!!editing.active&&<button className="retry" onClick={()=>setView(false)}>Edit Employee</button>}</footer></>:<>
+ <form key={editing.id} onChange={()=>setDirty(true)} onSubmit={async event=>{event.preventDefault();if(saving||!context)return;setSaving(true);const f=new FormData(event.currentTarget);try{const r=await fetch('/api/v1/workforce/employees/'+editing.id,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({name:f.get('name'),previousName:editing.name,active:confirming?false:!!editing.active,reason:confirming?f.get('reason'):undefined,
  contact:!confirming&&f.get('phone')&&f.get('phone')!==context?.contact?.phone?{phone:f.get('phone'),revision:context?.contact?.revision??0}:undefined,
- discipline:confirming?undefined:{previous:editing.specialty,value:String(f.get('specialty')??'').trim()||null},previousActive:!!editing.active,organization:{departmentId:Number(f.get('department')),locationId:Number(f.get('location')),designation:f.get('designation'),previousDepartment:editing.departmentId,previousLocation:editing.locationId,previousDesignation:editing.designation,employmentStart:{date:f.get('joinedOn')||null,previous:editing.joined_on}}})});if(!r.ok)throw Error();dialog.current?.close();edit(null);refresh(n=>n+1);window.dispatchEvent(new Event('pulse-data-change'));setStatus(confirming?'Employee deactivated':'Employee updated')}catch{setEditError('Update rejected. Check active assignments or reload the employee record before retrying.')}}}>
- <fieldset disabled={view&&!confirming} hidden={confirming}><label>Full name<input name="name" required defaultValue={editing.name}/></label><Specialty value={editing.specialty}/> {context&&<><label>Department<select name="department" defaultValue={editing.departmentId}>{context.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
+ discipline:confirming?undefined:{previous:editing.specialty,value:String(f.get('specialty')??'').trim()||null},previousActive:!!editing.active,organization:{departmentId:Number(f.get('department')),locationId:Number(f.get('location')),designation:f.get('designation'),previousDepartment:editing.departmentId,previousLocation:editing.locationId,previousDesignation:editing.designation,employmentStart:{date:f.get('joinedOn')||null,previous:editing.joined_on}}})});if(!r.ok)throw Error();dialog.current?.close();edit(null);refresh(n=>n+1);window.dispatchEvent(new Event('pulse-data-change'));setStatus(confirming?'Employee deactivated':'Employee updated')}catch{setEditError('Update rejected. Check active assignments or reload the employee record before retrying.')}finally{setSaving(false)}}}>
+
+ <fieldset hidden={confirming}><legend>Personal information</legend><label>Full name<input name="name" required defaultValue={editing.name}/></label><label>Contact phone<input name="phone" defaultValue={context.contact?.phone??''} required={!!context.contact?.phone} minLength={5} maxLength={30}/></label></fieldset>
+ <fieldset hidden={confirming}><legend>Employment</legend>
+ <label>Department<select name="department" defaultValue={editing.departmentId}>{context.departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
  <label>Office location<select name="location" defaultValue={editing.locationId}>{context.locations.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></label>
- <label>Employment start date<input type="date" name="joinedOn" defaultValue={editing.joined_on??''}/></label><label>Designation<input name="designation" maxLength={100} defaultValue={editing.designation}/></label><label>Contact phone<input name="phone" defaultValue={context.contact?.phone} minLength={5} maxLength={30}/></label></>}</fieldset>
+ <label>Joining date<input type="date" name="joinedOn" defaultValue={editing.joined_on??''}/></label><label>Designation<input name="designation" maxLength={100} defaultValue={editing.designation}/></label><Specialty value={editing.specialty}/><div>Reporting manager<p>{context.manager?.name??'Unassigned'}</p><small>Use Reporting managers to change assignments.</small></div></fieldset>
  {confirming&&<><p>Access ends immediately. History is retained. Relieve assignments and transfer direct reports first.</p><label>Reason<input required maxLength={300} name="reason" pattern=".*\S.*"/></label></>}
- {(!view||confirming)&&<button className="retry" disabled={!context}>{confirming?'Confirm deactivation':'Save employee changes'}</button>}<button type="button" onClick={cancelEdit}>Cancel</button></form>{editError&&<p role="alert">{editError}</p>}
- {context?<><p>Reporting manager · {context.manager?.name??'Unassigned'}</p><p>Contact · {context.contact?.phone??'Pending'}</p>
- {Object.entries({Allocations:context.allocations.map(r=>r.start+' to '+(r.end??'present')+' · '+r.project+' · '+r.manager),
- Onboarding:context.onboarding.map(r=>r.title+' · '+(r.complete?'Complete':'Pending')),
- Leave:context.leave.map(r=>r.start+' to '+r.end+' · '+r.state),Timesheets:context.time.map(r=>r.week+' · '+r.state),
- ...(context.documents?{'Document versions':context.documents.map(r=>r.category+' v'+r.version+' / '+r.status+' / '+r.created_at+' UTC')}:{}),...(context.requirements?{'Document requirements':context.requirements.map(r=>r.name+' / '+r.status)}:{}),Activity:context.activity.map(r=>r.createdAt+' UTC · '+r.event)}).map(([name,rows])=><details key={name}><summary>{name} (latest 30)</summary>{rows.length?rows.map((row,i)=><p key={i}>{row}</p>):<p>No records</p>}</details>)}</>:!editError&&<p role="status">Loading employee details</p>}</dialog>}
+ <footer><button type="button" onClick={cancelEdit}>Cancel</button><button className={confirming?'destructive':'retry'} disabled={saving}>{confirming?'Confirm deactivation':'Save Changes'}</button></footer></form></>}</dialog>}
  </section>
+}
+
+function Profile({row,detail:d,tab,choose}:{row:Row;detail:Context;tab:string;choose:(t:string)=>void}){
+ const histories:Record<string,string[][]>={
+ Allocations:d.allocations.map(r=>[r.project,r.manager,dateText(r.start)+' – '+(r.end?dateText(r.end):'Present')]),
+ Onboarding:d.onboarding.map(r=>[r.title,r.complete?'Complete':'Pending']),
+ ...(d.documents?{Documents:[...(d.requirements??[]).map(r=>[r.name,label(r.status)]),...d.documents.map(r=>[r.category+' · v'+r.version,dateText(r.created_at),label(r.status)])]}:{}),
+ Leave:d.leave.map(r=>[dateText(r.start)+' – '+dateText(r.end),label(r.state)]),
+ Timesheets:d.time.map(r=>[dateText(r.week),label(r.state)]),
+ Activity:d.activity.map(r=>[label(r.event.replaceAll('.',' ')),dateText(r.createdAt)])}
+ const fields=tab==='Overview'?{'Contact phone':d.contact?.phone,'Joining date':dateText(row.joined_on),'Reporting manager':d.manager?.name,Allocation:row.active?label(row.allocation):'Inactive',...(row.inactive_reason?{Reason:row.inactive_reason}:{})}:{Department:d.departments.find(x=>x.id===row.departmentId)?.name,'Office location':d.locations.find(x=>x.id===row.locationId)?.name,'Technology or operations':row.specialty,'Joining date':dateText(row.joined_on)}
+ return <><div className="switches">{['Overview','Employment',...Object.keys(histories)].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>choose(t)}>{t}</button>)}</div>
+ {histories[tab]?<section><h3>{tab}</h3>{histories[tab].length?<><small>Most recent entries · up to 30 per history</small>{histories[tab].map((items,i)=><div className="spread entry" key={i}>{items.map((x,j)=><span key={j}>{x}</span>)}</div>)}</>:<p>No {tab.toLowerCase()} recorded yet.</p>}</section>:<dl className="profile-grid">{Object.entries(fields).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||'Not recorded'}</dd></div>)}</dl>}</>
 }

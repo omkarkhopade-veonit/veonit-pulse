@@ -41,6 +41,7 @@ try{
     await p.getByLabel('Color theme').selectOption(scheme)
     for(const width of [390,1280]){
      await p.setViewportSize({width,height:850})
+     if(process.env.PULSE_VISUAL==='1'&&((scheme==='light'&&width===1280)||(scheme==='dark'&&width===390)))await p.screenshot({path:evidence+'/'+user+'-'+slug+'-'+scheme+'.png',animations:'disabled'})
      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),user+' '+path+' '+width)
     }
    }
@@ -82,9 +83,12 @@ try{
    await p.getByLabel('Search onboarding checklist').fill(title)
    await p.locator('article').filter({hasText:title}).getByText(/^Complete /).waitFor()
    await p.goto('/employee/leaves')
+   await p.getByLabel('Leave year').fill('2027')
+   await p.getByRole('button',{name:'Apply for Leave'}).click()
    await p.getByLabel('Leave start').fill('2027-02-01')
    await p.getByLabel('Leave end').fill('2027-02-02')
    await p.locator('output').filter({hasText:/working days/}).waitFor()
+   await p.keyboard.press('Escape')
   }
   await p.setViewportSize({width:390,height:800})
   const menu=p.getByRole('button',{name:'Open navigation'})

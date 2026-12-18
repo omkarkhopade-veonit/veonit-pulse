@@ -69,8 +69,9 @@ try{
     assert.equal(expected,current().filter(r=>r.discipline===name).length)
    }
    await link.click()
-   await p.locator('#directory table').waitFor()
-   assert.equal(await p.locator('#directory tbody tr').count(),expected,selector+' row '+i)
+   const table=p.url().includes('onboarding')?'#progress':'#directory table'
+   await p.locator(table).waitFor()
+   assert.equal(await p.locator(table+' tbody tr').count(),expected,selector+' row '+i)
    await nav('Dashboard')
   }
  }
@@ -112,15 +113,15 @@ try{
  await p.reload()
  await find()
  await button('View',row).click()
- await dialog.getByLabel('Designation').waitFor()
+ await dialog.getByText('1 Dec 2026',{exact:true}).waitFor()
  await shot(p,'06-employee-profile')
- await button('Cancel',dialog).click()
+ await button('Close',dialog).click()
  await button('Edit Diya Kulkarni',row).click()
  await dialog.getByLabel('Designation').fill('Quality Lead')
  await dialog.getByLabel('Office location').selectOption({label:'Mumbai'})
  await dialog.getByLabel('Contact phone').fill('555-0134')
  await shot(p,'07-edit-employee')
- await button('Save employee changes').click()
+ await button('Save Changes').click()
  await p.getByText('Employee updated').waitFor()
  await p.reload()
  await find()

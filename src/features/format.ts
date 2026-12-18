@@ -1,0 +1,3 @@
+const labels:Record<string,string>={missing:'Upload Required',quarantined:'Security Check in Progress',scan_pending:'Security Check in Progress',pending_review:'Pending HR Review',verified:'Verified',correction:'Correction Required',superseded:'Replaced',threat_detected:'Blocked',scan_failed:'Security Check Failed',uploading:'Uploading',pto:'Paid time off'}
+export function label(value:string){return labels[value]??value.replaceAll('_',' ').replace(/^./,v=>v.toUpperCase())}
+export function dateText(value?:string|null){return value?new Date(value.slice(0,10)+'T00:00:00Z').toLocaleDateString('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}):'Not recorded'}

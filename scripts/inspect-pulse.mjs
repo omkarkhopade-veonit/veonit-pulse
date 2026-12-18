@@ -1,8 +1,10 @@
 import {DatabaseSync} from 'node:sqlite'
 import {readdirSync} from 'node:fs'
 const stores={demo:'pulse-demo',qa:'pulse-lifecycle',dev:'state'}
-const [store='demo',table='workforce']=process.argv.slice(2)
+const [store='demo',table='workforce',number]=process.argv.slice(2)
 const queries={
+ journal:'SELECT e.number,l.start,j.state,j.reserved_delta,j.used_delta FROM leave_journal j JOIN leave_requests l ON l.id=j.request_id JOIN employees e ON e.id=l.employee_id ORDER BY j.id',
+ reviews:`SELECT e.number,c.name,d.version,d.status,r.outcome FROM employee_documents d JOIN employees e ON e.id=d.owner JOIN document_categories c ON c.id=d.category LEFT JOIN document_scan_jobs j ON j.document_id=d.id LEFT JOIN document_scan_results r ON r.job_id=j.job_id ORDER BY d.id DESC`,
  workforce:'SELECT allocation,count(*) employees FROM workforce_directory WHERE active GROUP BY allocation',
  employees:'SELECT number,name,designation,discipline,allocation,active,joined_on FROM workforce_directory ORDER BY id DESC',
  departments:'SELECT name,archived FROM departments',
@@ -25,4 +27,9 @@ const root='.wrangler/'+stores[store]+'/v3/d1/miniflare-D1DatabaseObject/'
 const files=readdirSync(root).filter(name=>/^[a-f0-9]{64}\.sqlite$/.test(name))
 if(files.length!==1)throw Error('Expected a single local database')
 const db=new DatabaseSync(root+files[0],{readOnly:true})
-try{console.table(db.prepare(queries[table]+' LIMIT 100').all())}finally{db.close()}
+try{
+ if(number&&!/^D5\d{8}$/.test(number))throw Error('Use the generated D5 employee number')
+ if(number&&!['employees','allocations','leave','balances','timesheets','pending','onboarding','documents','versions','reviews','journal','audit'].includes(table))throw Error('Choose a per-employee query')
+ const stmt=db.prepare('SELECT * FROM ('+queries[table]+')'+(number?' WHERE number=?':'')+' LIMIT 100')
+ console.table(number?stmt.all(number):stmt.all())
+}finally{db.close()}

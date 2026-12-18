@@ -17,8 +17,22 @@ export function leave(database:()=>D1Database){
  SELECT 1 FROM leadership_leave_scope s JOIN role_grants g ON g.employeeId=s.leader AND g.role='leadership'
  JOIN employees subject ON subject.departmentId=s.department WHERE s.leader=?1 AND subject.id=leave_requests.employee_id))`
 
+ router.get('/ledger',async(req,res)=>{
+ if(!res.locals.admin)throw new AppError(403,'FORBIDDEN','Access denied')
+ const year=z.coerce.number().int().min(1900).max(9999).parse(req.query.year)
+ const [people,requests]=await database().batch([
+ database().prepare(`SELECT e.number,e.name,e.active,d.name department,g.days entitlement,
+ coalesce(sum(l.days) FILTER(WHERE l.state='approved'),0) used,coalesce(sum(l.days) FILTER(WHERE l.state='pending'),0) reserved
+ FROM employees e JOIN departments d ON d.id=e.departmentId LEFT JOIN pto_grants g ON g.employee_id=e.id AND g.year=?1
+ LEFT JOIN leave_requests l ON l.employee_id=e.id AND l.kind='pto' AND substr(l.start,1,4)=cast(?1 as text)
+ GROUP BY e.id ORDER BY e.name`).bind(year),
+ database().prepare(`SELECT l.id,e.name,e.number,l.start,l.end,l.kind,l.days,l.state,m.name manager,
+ (SELECT createdAt FROM audit_events WHERE resource_ref='leave/'||l.id AND event='leave.applied' LIMIT 1) submitted
+ FROM leave_requests l JOIN employees e ON e.id=l.employee_id JOIN employees m ON m.id=l.manager_id WHERE substr(l.start,1,4)=? ORDER BY l.id DESC`).bind(String(year))])
+ res.json({people:people.results,requests:requests.results})
+ })
  router.use('/history',recordQueue(database,"SELECT id,start,end,kind,days,state,decision_note,start queue_date,kind||' '||state name FROM leave_requests WHERE employee_id=?1"))
- router.use('/review',recordQueue(database,`SELECT leave_requests.*,e.name,start queue_date FROM leave_requests JOIN employees e ON e.id=leave_requests.employee_id WHERE state='pending' AND ${canReview}`))
+ router.use('/review',recordQueue(database,`SELECT leave_requests.*,e.name||' '||e.number name,(SELECT name FROM employees WHERE id=leave_requests.manager_id) manager,(SELECT createdAt FROM audit_events WHERE resource_ref='leave/'||leave_requests.id AND event='leave.applied' LIMIT 1) submitted,start queue_date FROM leave_requests JOIN employees e ON e.id=leave_requests.employee_id WHERE state='pending' AND ${canReview}`))
  router.get('/',async(req,res)=>{
  const id=res.locals.person.id,year=Number(req.query.year??new Date().getUTCFullYear())
  if(!Number.isInteger(year)||year<1900||year>9999)throw invalid('Invalid calendar year')
@@ -51,7 +65,7 @@ export function leave(database:()=>D1Database){
  SELECT ?,min(manager),?,?,?,sum(working),json_group_array(day) FILTER(WHERE working=1),? FROM resolved HAVING count(*)=(SELECT count(*) FROM dates) AND count(DISTINCT manager)=1 AND sum(working)>0 RETURNING id,days`).bind(x.start,x.end,id,id,x.kind,x.start,x.end,x.reason))).results[0]
  if(!row)throw invalid('Dates require a configured calendar, working days and one active internal manager.')
  res.status(201).json({data:row})
- }catch(e){if(e instanceof Error && /leave balance or overlap conflict/.test(e.message))throw invalid('Insufficient PTO or overlapping leave');throw e}
+ }catch(e){if(e instanceof Error && /leave balance or overlap conflict/.test(e.message))throw invalid('Insufficient paid leave balance or overlapping leave');throw e}
  })
  router.post('/:id/decision',async(req,res)=>{
  const input=z.strictObject({state:z.enum(['approved','rejected','withdrawn']),note:z.string().trim().max(500)}).refine(x=>x.state!=='rejected'||x.note.length>0).safeParse(req.body)

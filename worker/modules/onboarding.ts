@@ -9,6 +9,20 @@ export function onboarding(database:()=>D1Database){
  router.use('/checklist',recordQueue(database,`SELECT i.id,e.name employee,i.title,i.complete,i.submitted_at,i.correction,i.completed_at,
  e.name||' '||e.number||' '||i.title||' '||CASE i.complete WHEN 1 THEN 'complete' ELSE CASE WHEN i.submitted_at IS NULL THEN 'outstanding' ELSE 'awaiting review' END END name,printf('%012d',i.id) queue_date
  FROM onboarding_items i JOIN employees e ON e.id=i.employee_id WHERE i.employee_id=?1 OR EXISTS(SELECT 1 FROM role_grants WHERE employeeId=?1 AND role='admin')`))
+ router.get('/progress',async(_req,res)=>{
+ const db=database(),actor=res.locals.person.id
+ const rows=await db.prepare(`WITH checklist AS (
+ SELECT employee_id,count(*) tasks,sum(complete) done,sum(complete=0 AND submitted_at IS NULL) todo FROM onboarding_items GROUP BY employee_id
+ ), docs AS (
+ SELECT employee_id,count(*) files,sum(status='verified') verified,sum(status IN ('missing','correction')) missing,
+ sum(status='pending_review') reviews,sum(status<>'missing') submitted FROM document_requirements_status GROUP BY employee_id
+ )
+ SELECT w.name,w.number,w.joined_on,w.recent,coalesce(tasks,0) tasks,coalesce(done,0) done,coalesce(todo,0) todo,
+ coalesce(files,0) files,coalesce(verified,0) verified,coalesce(docs.missing,0) missing,coalesce(reviews,0) reviews,
+ coalesce(submitted,0) submitted FROM workforce_directory w LEFT JOIN checklist ON checklist.employee_id=w.id
+ LEFT JOIN docs ON docs.employee_id=w.id WHERE w.active AND (w.id=? OR ?=1) ORDER BY w.id DESC`).bind(actor,Number(res.locals.admin)).all()
+ res.json({rows:rows.results})
+ })
  router.get('/',async(_req,res)=>{
  const db=database(),actor=res.locals.person.id
  const [contact,tasks,inbox,employment]=await db.batch([db.prepare('SELECT phone,revision FROM employee_contacts WHERE employee_id=?').bind(actor),

@@ -29,7 +29,7 @@ Use audit_events.subject_id to connect actions to the employee, actor_id for the
 
 ## Read-only inspection
 
-These 16 queries were run locally. scripts/inspect-pulse.mjs uses Node's read-only SQLite connection and a fixed query list, with at most 100 rows per query. Use a recent Node with node:sqlite. Replace demo with qa for the signed lifecycle run. A missing database means the selected store has not been initialized or is ambiguous. Check the mode before seeding. Empty version results are normal before uploads.
+These 18 queries were run locally. scripts/inspect-pulse.mjs uses Node's read-only SQLite connection and a fixed query list, with at most 100 rows per query. Use a recent Node with node:sqlite. Replace demo with qa for the signed lifecycle run. A missing database means the selected store has not been initialized or is ambiguous. Check the mode before seeding. Empty version results are normal before uploads.
 
 ~~~powershell
 Set-Location D:\VeonIT\veonit-pulse
@@ -48,9 +48,46 @@ node scripts/inspect-pulse.mjs demo pending
 node scripts/inspect-pulse.mjs demo onboarding
 node scripts/inspect-pulse.mjs demo documents
 node scripts/inspect-pulse.mjs demo versions
+node scripts/inspect-pulse.mjs demo reviews
+node scripts/inspect-pulse.mjs demo journal
 node scripts/inspect-pulse.mjs demo audit
 ~~~
 
 After creating a person, note the employee number, refresh Employees, search again and compare employees and audit. After editing, confirm designation in employees and phone under View. After relief, inspect both dates in allocations. To check restart persistence, stop your server with Ctrl+C, rerun npm.cmd run demo in the same folder without reseeding, relaunch Admin and repeat the lookup. The browser session expires independently of stored records.
 
 Deactivation blocks subsequent authenticated access and removes the person from active totals. History remains available to authorized users. Archiving a master record retires it for future selection. Permanent deletion would erase information and is outside this workflow. Never delete database files to prepare a demonstration.
+
+## Step 5D · Read the workflow across tables
+
+Use **npm.cmd run dev** for ordinary development. The standard signed regression scripts use .wrangler/state. **npm.cmd run demo:seed** and **npm.cmd run demo** target .wrangler/pulse-demo when PULSE_LIFECYCLE is unset. The automated 5D scenario connects only to 127.0.0.1:5281 and opens .wrangler/pulse-lifecycle read-only for assertions. Start its server using the lifecycle mode in [the manual guide](MANUAL_TESTING_GUIDE_5D.md). Only the seed command reads PULSE_LIFECYCLE. It does not redirect a running demo server. The scanner simulator has its own explicit qa or demo argument. No helper accepts a production store.
+
+In each store the metadata database is under v3/d1/miniflare-D1DatabaseObject and the private local R2 metadata is under v3/r2/miniflare-R2BucketObject. The actual local object bytes are under v3/r2/pulse-local-private-documents/blobs when initialized. All three D1 stores were checked through migration 0031_workforce.sql. No new migration was necessary.
+
+1. The React form sends a request with the current signed identity. Express handles it in the local Worker. workforce.ts checks the signature, employee active state and role grants. Drizzle reads identity records through DB. Module-specific SQL checks the actor again before accepting protected writes. The browser never connects to SQLite or R2 directly.
+2. The employee.created audit trigger assigns Review employee profile plus any active onboarding_templates. GET /onboarding/progress uses workforce_directory, onboarding_items and document_requirements_status. Employee results cover self. Admin results cover active people. POST /onboarding/tasks assigns an additional item. POST /onboarding/tasks/:id/submit sets submitted_at. Admin verification uses /verify and corrections use /return. workflow_history and audit_events retain actions. Invitation previews use /onboarding/invitations/:id/capture and local_invitation_messages. No delivery claim is made.
+3. POST /documents/required links a person to a category in required_documents. POST /documents/upload/:category validates the PDF, reserves a document_uploads entry and stores bytes in DOCUMENTS. Finalization creates employee_documents metadata for the version and document_scan_jobs for its object key, version and SHA-256 digest. D1 contains the references, status and byte count. R2 contains the file. A D1 backup alone cannot restore file bytes.
+4. The isolated script inserts a simulated document_scan_results row only for a matching generated file and job. Database checks govern the transition to pending_review. POST /documents/:id/correction returns a version for replacement. POST /documents/:id/release requires an authorized reviewer other than the owner and eligible evidence in releasable_documents. GET /documents/:id/download requires release and an authorized identity and validates the bytes. The latest requirement can be verified while an older version retains its correction record. Review outcomes in this demonstration do not certify real-world malware safety.
+5. GET /leave/estimate resolves assignments, calendars, working_days and holidays. POST /leave/grant sets pto_grants. POST /leave creates leave_requests with the responsible manager and work_dates. POST /leave/:id/decision requires pending status and applicable authority. leave_journal stores the change to reserved and used days. GET /leave/ledger supplies Admin balances by year and pending request metadata without private reasons. The submission date comes from leave.applied when available. Legacy records without this evidence show Not recorded.
+6. POST /time stores timesheets with a snapshot of lines, revision, manager and target. POST /time/:id/decision checks manager, submitted status and revision. timesheet_events records revisions. Approved entries are locked. Reports and audit history read committed records after refresh.
+
+### Reproduce the retained readback
+
+The employee below is a completed QA example. Do not use the number for a new hire. These checks are local, read-only and safe to repeat.
+
+~~~powershell
+Set-Location D:\VeonIT\veonit-pulse
+$n = 'D516352125'
+node scripts/inspect-pulse.mjs qa employees $n
+node scripts/inspect-pulse.mjs qa onboarding $n
+node scripts/inspect-pulse.mjs qa documents $n
+node scripts/inspect-pulse.mjs qa versions $n
+node scripts/inspect-pulse.mjs qa reviews $n
+node scripts/inspect-pulse.mjs qa allocations $n
+node scripts/inspect-pulse.mjs qa leave $n
+node scripts/inspect-pulse.mjs qa balances $n
+node scripts/inspect-pulse.mjs qa journal $n
+node scripts/inspect-pulse.mjs qa timesheets $n
+node scripts/inspect-pulse.mjs qa audit $n
+~~~
+
+Expect a retained inactive employee, a completed checklist, two file versions, one approved and one rejected paid request, one remaining day from two, an approved week, a closed assignment and employee.deactivated. The views count only active people for the workforce. The helper does not expose document contents or signing information.
